@@ -137,6 +137,45 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         </Table>
       </Section>
 
+      <Section id="c-h" eyebrow="Conversations" title="Emails sent and received, in full" note="Each guest's emails in order: what we sent (teal) and what they replied (white), with what the AI read from each reply.">
+        <div style={{ display: "grid", gap: 18, padding: "16px 22px 22px" }}>
+          {[...guests.map((g) => ({ key: g.id, title: `${g.name} (${g.guest_code})`, sub: g.email, msgs: messages.filter((m) => m.guest_id === g.id) })),
+            { key: "host", title: "To you (host)", sub: "Final headcount, escalations and alerts", msgs: messages.filter((m) => !m.guest_id && m.direction === "out") },
+            { key: "unmatched", title: "Replies we could not match to a guest", sub: "", msgs: messages.filter((m) => !m.guest_id && m.direction === "in") }]
+            .filter((c) => c.msgs.length)
+            .map((c) => (
+              <article key={c.key} aria-label={c.title} style={{ border: `1px solid ${C.line}`, borderRadius: 12, padding: 16 }}>
+                <h3 style={{ margin: 0, fontSize: 16 }}>{c.title}</h3>
+                {c.sub && <div style={{ fontSize: 13, color: C.muted, overflowWrap: "anywhere" }}>{c.sub}</div>}
+                <ol style={{ listStyle: "none", padding: 0, margin: "12px 0 0", display: "grid", gap: 10 }}>
+                  {[...c.msgs].sort((a, b) => +(a.sent_at ?? 0) - +(b.sent_at ?? 0)).map((m) => {
+                    const sent = m.direction === "out";
+                    return (
+                      <li key={m.id} style={{ maxWidth: 640, justifySelf: sent ? "start" : "end", width: "100%", background: sent ? C.brandSoft : "#fff", border: `1px solid ${sent ? "#BFE3DD" : C.line}`, borderRadius: 10, padding: "10px 14px" }}>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "baseline", fontSize: 12, color: C.muted }}>
+                          <strong style={{ color: C.ink, fontSize: 13 }}>{sent ? `Sent · ${KIND[m.kind]}` : "Reply received"}</strong>
+                          <span>{m.sent_at ? time(m.sent_at) : "not sent"}</span>
+                          {sent && m.status !== "sent" && <span style={statusPill(m.status)}>{m.status}</span>}
+                        </div>
+                        <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>{m.subject}</div>
+                        <pre style={pre}>{sent ? m.body : cleanReply(m.body) || "(empty)"}</pre>
+                        {!sent && (
+                          <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px dashed ${C.line}` }}>
+                            <div style={{ fontSize: 12, fontWeight: 700, color: C.brand, marginBottom: 4 }}>What the AI read</div>
+                            {m.kind === "auto_reply" ? <span style={pill(C.soft, C.body)}>Auto-reply, ignored</span>
+                              : m.late ? <span style={pill("#FFF1CC", "#6B4A00")}>Late, not counted</span>
+                              : <ReadingCell rd={readingOf.get(m.id)} open={row.open} />}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </article>
+            ))}
+        </div>
+      </Section>
+
       <Section id="o-h" eyebrow="Sent" title={`Emails sent (${outbound.length})`}>
         {outbound.length === 0 ? <p style={{ padding: "0 22px", color: C.body }}>Nothing sent yet. Invitations go out within a minute of upload.</p> : (
           <Table minWidth={820} head={["When", "Email", "To", "Subject", "Status"]}>
