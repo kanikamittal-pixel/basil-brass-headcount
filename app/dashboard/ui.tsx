@@ -83,7 +83,7 @@ export function Stat({ label, value, sub, color, warn }: { label: string; value:
 const TABS = [{ id: "events", label: "Events", href: "/dashboard" }, { id: "rules", label: "Rules & learning", href: "/dashboard/rules" }] as const;
 
 /** Breaks out of the narrow root layout so the dashboard can use the full width; top bar, content, teal footer. */
-export function Shell({ tab, children }: { tab: (typeof TABS)[number]["id"]; children: ReactNode }) {
+export function Shell({ tab, children }: { tab: (typeof TABS)[number]["id"] | "upload"; children: ReactNode }) {
   const navLink = (on: boolean): CSSProperties => ({ minHeight: 44, display: "inline-flex", alignItems: "center", padding: "0 14px", textDecoration: "none", fontSize: 15, fontWeight: on ? 700 : 500, color: on ? C.brand : C.body, borderBottom: `2px solid ${on ? C.brand : "transparent"}` });
   return (
     <div className="bb-dash" style={{ position: "relative", left: "50%", transform: "translateX(-50%)", width: "min(1240px, calc(100vw - 32px))", color: C.ink, lineHeight: 1.5, fontFamily: FONT, marginTop: -16 }}>
