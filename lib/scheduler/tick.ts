@@ -4,8 +4,29 @@ import { sendToGuest, type SendDeps } from "../email/send";
 import { cleanReply } from "../reader/clean";
 import * as T from "../email/templates";
 import { canEmail } from "../rules/contact";
+import type { Event, Guest } from "../types";
 
 export interface TickResult { invites: number; reminders: number; closed: number }
+
+/** Sends one guest's invitation if it is due. "duplicate" = another run already claimed the key: repair the state, don't resend. */
+async function inviteGuest(deps: SendDeps, ev: Event, g: Guest, now: Date): Promise<{ guest: Guest; sent: boolean }> {
+  if (!canEmail(ev, g, "invite", now).ok) return { guest: g, sent: false };
+  const r = await sendToGuest(deps, ev.id, g.id, "invite", `${g.id}:invite`, T.invite);
+  if (!r.sent && r.reason !== "duplicate") return { guest: g, sent: false };
+  return { guest: await deps.store.updateGuest(g.id, { state: "INVITED" }), sent: r.sent };
+}
+
+/**
+ * Sends a new event's invitations straight away (called right after upload), so the host does not wait for the next
+ * scheduler pass. Safe to run alongside the scheduler: the same idempotency keys mean nobody gets two invitations.
+ */
+export async function sendInvites(deps: SendDeps, eventId: string): Promise<number> {
+  const ev = await deps.store.getEvent(eventId);
+  if (!ev || ev.closed_at || deps.clock.now() >= ev.closes_at) return 0;
+  let sent = 0;
+  for (const g of await deps.store.listGuests(ev.id)) if ((await inviteGuest(deps, ev, g, deps.clock.now())).sent) sent++;
+  return sent;
+}
 
 /** Idempotent scheduler pass (HR-3, HR-4, HR-12). Sends are guarded by canEmail + unique idempotency keys; state updates follow successful sends. */
 export async function tick(deps: SendDeps): Promise<TickResult> {
@@ -14,15 +35,9 @@ export async function tick(deps: SendDeps): Promise<TickResult> {
     const now = deps.clock.now();
     if (now < ev.closes_at) {
       for (const g0 of await deps.store.listGuests(ev.id)) {
-        let g = g0;
-        if (canEmail(ev, g, "invite", now).ok) {
-          const r = await sendToGuest(deps, ev.id, g.id, "invite", `${g.id}:invite`, T.invite);
-          // "duplicate" = a previous run claimed the key but crashed before the state update: repair it, don't resend.
-          if (r.sent || r.reason === "duplicate") {
-            g = await deps.store.updateGuest(g.id, { state: "INVITED" });
-            if (r.sent) out.invites++;
-          }
-        }
+        const inv = await inviteGuest(deps, ev, g0, now);
+        const g = inv.guest;
+        if (inv.sent) out.invites++;
         const n = g.reminders_sent + 1;
         if (g.state === "INVITED" && canEmail(ev, g, "reminder", deps.clock.now()).ok) {
           const r = await sendToGuest(deps, ev.id, g.id, "reminder", `${g.id}:reminder:${n}`, T.reminder);

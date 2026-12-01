@@ -114,7 +114,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       </Section>
 
       <Section id="o-h" eyebrow="Sent" title={`Emails sent (${outbound.length})`}>
-        {outbound.length === 0 ? <p style={{ padding: "0 22px", color: C.body }}>Nothing sent yet. Invitations go out within a minute of upload.</p> : (
+        {outbound.length === 0 ? <p style={{ padding: "0 22px", color: C.body }}>Nothing sent yet. Invitations go out when the guest list is uploaded; if sending failed, the scheduler retries every minute.</p> : (
           <Table minWidth={820} head={["When", "Email", "To", "Subject", "Status"]}>
             {outbound.map((m) => (
               <tr key={m.id} style={{ borderTop: `1px solid ${C.soft}`, verticalAlign: "top" }}>

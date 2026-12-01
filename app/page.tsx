@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { C, card, Eyebrow, h2, Hero, Shell, button } from "./dashboard/ui";
 
-type Res = { ok: boolean; errors: string[]; warnings: string[]; eventId?: string; showOnPage?: boolean; message?: string };
+type Res = { ok: boolean; errors: string[]; warnings: string[]; eventId?: string; showOnPage?: boolean; message?: string; invitesSent?: number };
 
 const field = { width: "100%", minHeight: 46, padding: "10px 12px", border: `1px solid ${C.line}`, borderRadius: 8, font: "inherit", fontSize: 15, background: "#fff", boxSizing: "border-box" as const };
 const STEPS: [string, string, string][] = [
   ["Download the template", "An Excel file with two sheets: Guests and Event.", C.teal],
   ["Fill in your guests and event", "Name, email and VIP for each guest; venue capacity, your email, the reminder gap and the RSVP window (up to 120 minutes).", C.yellow],
-  ["Upload it here", "Invitations go out from your Gmail within a minute. Replies come back to your inbox and are read for you.", C.green],
+  ["Upload it here", "Invitations go out from your Gmail as soon as you upload. Replies come back to your inbox and are read for you.", C.green],
 ];
 
 export default function Home() {
@@ -40,7 +40,7 @@ export default function Home() {
       </form>
       {res && (
         <div role="status" style={{ marginTop: 18, padding: 14, borderRadius: 10, background: res.ok ? C.brandSoft : "#FDECEA", fontSize: 14 }}>
-          {res.ok && <p style={{ margin: 0, fontWeight: 600, color: C.brandDark }}>Event created. <a href={`/dashboard?event=${res.eventId}#guests`}>Open it on the dashboard</a> · <a href={`/events/${res.eventId}`}>event page</a></p>}
+          {res.ok && <p style={{ margin: 0, fontWeight: 600, color: C.brandDark }}>Event created.{typeof res.invitesSent === "number" && res.invitesSent > 0 ? ` ${res.invitesSent} invitation${res.invitesSent === 1 ? "" : "s"} sent.` : " Invitations will go out within a minute."} <a href={`/dashboard?event=${res.eventId}#guests`}>Open it on the dashboard</a> · <a href={`/events/${res.eventId}`}>event page</a></p>}
           {!res.ok && res.message && <p style={{ margin: 0, fontWeight: 600, color: "#9B2C1F" }}>{res.message}</p>}
           {!res.ok && !res.showOnPage && res.errors.length > 0 && <p style={{ margin: "4px 0 0" }}>The host has been emailed the problems below.</p>}
           {res.errors.length > 0 && <ul style={{ margin: "8px 0 0", paddingLeft: 20, color: "#9B2C1F" }}>{res.errors.map((x, i) => <li key={i}>{x}</li>)}</ul>}

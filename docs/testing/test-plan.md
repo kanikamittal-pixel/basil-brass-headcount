@@ -85,7 +85,7 @@ The exploratory suite also generates hundreds of random sheets on every run; tho
 
 | Route | Edge cases |
 |---|---|
-| `POST /api/upload` | valid file ok with no passcode (owner decision: no passcode anywhere); works with `ADMIN_PASSCODE` unset; no file → 400; not a form → 400; > 2 MB → 413; exactly 2 MB accepted then "not a workbook"; bad file emails the host only; no host email → errors shown on page; duplicate event code |
+| `POST /api/upload` | valid file ok with no passcode and invitations sent straight away (scheduler sends no second one) (owner decision: no passcode anywhere); works with `ADMIN_PASSCODE` unset; no file → 400; not a form → 400; > 2 MB → 413; exactly 2 MB accepted then "not a workbook"; bad file emails the host only; no host email → errors shown on page; duplicate event code |
 | `/api/tick` | right Bearer → counts; GET works; no header, wrong secret, `Basic`, lower-case `bearer`, empty bearer → 401 with nothing sent; `CRON_SECRET` unset → 401 |
 | `POST /api/inbound` | query secret; Basic auth; no/wrong secret → 401; unknown token stored unmatched; same webhook twice processed once |
 | `POST /api/inbound/resend` | valid signature applies the reply; signature from another secret, missing headers, secret unset → 401; other event types ignored |

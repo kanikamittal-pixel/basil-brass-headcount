@@ -44,12 +44,25 @@ function uploadReq(file: Blob | null) {
 const xlsx = (o = {}) => new Blob([new Uint8Array(roster(o))]);
 
 describe("POST /api/upload", () => {
-  it("valid file: creates the event, sends nothing yet (no passcode needed)", async () => {
+  it("valid file: creates the event and sends the invitations straight away (no passcode needed)", async () => {
     const res = await upload(uploadReq(xlsx({ guests: 3 })));
     const json = await res.json();
     expect(res.status).toBe(200);
-    expect(json).toMatchObject({ ok: true, errors: [] });
+    expect(json).toMatchObject({ ok: true, errors: [], invitesSent: 3 });
     expect(await h.deps.store.getEvent(json.eventId)).not.toBeNull();
+    expect(h.deps.provider.sent).toHaveLength(3);
+  });
+  it("edge: the scheduler running right after the upload sends no second invitation", async () => {
+    const json = await (await upload(uploadReq(xlsx({ guests: 3 })))).json();
+    const { tick } = await import("@/lib/scheduler/tick");
+    expect((await tick(h.deps)).invites).toBe(0);
+    expect(h.deps.provider.sent).toHaveLength(3);
+    expect(json.invitesSent).toBe(3);
+  });
+  it("edge: a bad file sends no invitations", async () => {
+    const json = await (await upload(uploadReq(new Blob(["not a workbook"])))).json();
+    expect(json.ok).toBe(false);
+    expect(json.invitesSent).toBe(0);
     expect(h.deps.provider.sent).toHaveLength(0);
   });
   it("edge: works with no ADMIN_PASSCODE configured at all", async () => {
