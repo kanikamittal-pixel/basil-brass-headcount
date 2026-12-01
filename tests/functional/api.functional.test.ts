@@ -96,7 +96,7 @@ describe("/api/tick (cron)", () => {
     await setupEvent(h.deps, { guests: 4 });
     const res = await tickPost(req(`Bearer ${CRON}`));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ invites: 4, reminders: 0, closed: 0, replies: "inbox not configured" });
+    expect(await res.json()).toEqual({ invites: 4, reminders: 0, closed: 0, replies: "inbox not configured", reread: 0 });
   });
   it("GET works the same way (Vercel-style cron)", async () => {
     expect((await tickGet(req(`Bearer ${CRON}`, "GET"))).status).toBe(200);

@@ -25,6 +25,10 @@ export function canEmail(event: Event, guest: Guest, kind: GuestMessageKind, now
       if (guest.state !== "UNCLEAR") return { ok: false, reason: "not_unclear" };
       if (closed) return { ok: false, reason: "window_closed" };
       return { ok: true };
+    case "confirmation":
+      if (guest.state !== "YES") return { ok: false, reason: "not_attending" };
+      if (closed) return { ok: false, reason: "window_closed" };
+      return { ok: true };
     case "waitlist":
       return { ok: true };
   }

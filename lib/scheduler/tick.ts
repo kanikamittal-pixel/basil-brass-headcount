@@ -38,6 +38,10 @@ export async function tick(deps: SendDeps): Promise<TickResult> {
           const r = await sendToGuest(deps, ev.id, g.id, "clarification", `${g.id}:clarification`, (e, gg) => T.clarification(e, gg, text));
           if (r.sent || r.reason === "duplicate") await deps.store.updateGuest(g.id, { clarification_sent: true, state: "CLARIFY_SENT" });
         }
+        // Confirm a YES once (sent on the scheduler pass right after the reply is read; the key makes it one email per guest).
+        if (g.state === "YES" && canEmail(ev, g, "confirmation", deps.clock.now()).ok) {
+          await sendToGuest(deps, ev.id, g.id, "confirmation", `${g.id}:confirmation`, T.confirmation);
+        }
       }
     }
     if (deps.clock.now() >= ev.closes_at && (await closeEvent(deps, ev.id)).closed) out.closed++;

@@ -3,6 +3,7 @@ import { safeEqual } from "@/lib/auth";
 import { getDeps } from "@/lib/deps";
 import { tick } from "@/lib/scheduler/tick";
 import { pollReplies } from "@/lib/inbox/pollReplies";
+import { retryFailedReadings } from "@/lib/guests/retryFailedReadings";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,10 @@ async function handle(req: Request) {
   if (deps.inbox) {
     try { replies = await pollReplies(deps, deps.inbox); } catch (e) { replies = { error: (e as Error).message }; console.error("pollReplies failed", e); }
   }
-  const result = { ...(await tick(deps)), replies };
+  // Re-read replies the AI reader failed on, before reminders, so a guest who replied is not chased.
+  let reread: unknown = 0;
+  try { reread = await retryFailedReadings(deps); } catch (e) { reread = { error: (e as Error).message }; console.error("retryFailedReadings failed", e); }
+  const result = { ...(await tick(deps)), replies, reread };
   console.log(`[tick] ok ${req.method} ${JSON.stringify(result)}`); // one line per scheduler run, so the cron can be checked in the logs
   return NextResponse.json(result);
 }

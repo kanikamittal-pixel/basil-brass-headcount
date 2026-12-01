@@ -4,7 +4,7 @@ import { tokenFromAddress } from "../email/replyAddress";
 import * as T from "../email/templates";
 import { cleanReply, isAutoReply } from "../reader/clean";
 import type { Reader } from "../reader/readReply";
-import type { Guest, Message } from "../types";
+import type { Event, Guest, Message } from "../types";
 
 export interface InboundMail {
   from: string; to: string[]; subject: string; body: string;
@@ -58,22 +58,35 @@ export async function processInbound(deps: SendDeps & { reader: Reader }, mail: 
   if (!msg) return { matched: true, guestId: guest.id, action: "duplicate" };
   if (late) return { matched: true, guestId: guest.id, action: "late" };
 
+  return { matched: true, guestId: guest.id, action: await readAndApply(deps, event, guest, msg) };
+}
+
+/** Marker the reader uses when it could not read a reply at all (service down, model retired, bad output twice). */
+export const READER_FAILED = "reader_error";
+
+/**
+ * Reads one stored reply and applies it to the guest. If the reader itself failed, nothing is applied and no email is sent:
+ * the app's own failure must never count as the guest being unclear. The reply is retried by retryFailedReadings.
+ */
+export async function readAndApply(deps: SendDeps & { reader: Reader }, event: Event, guest: Guest, msg: Message): Promise<string> {
+  const { store } = deps;
   const rv = event.rule_version_id ? (await store.listRuleVersions()).find((r) => r.id === event.rule_version_id) : undefined;
   const out = await deps.reader(
-    { guestName: guest.name, emailBody: mail.body, isClarificationReply: guest.clarification_sent },
+    { guestName: guest.name, emailBody: msg.body, isClarificationReply: guest.clarification_sent },
     { dietaryCategories: rv?.dietary_categories, extraInstructions: rv?.prompt, ruleVersionId: rv?.id },
   );
   await store.saveReading({
     message_id: msg.id, guest_id: guest.id, reading: out.reading, confidence: out.reading.confidence, model: out.model,
     prompt_version: out.promptVersion, rule_version_id: event.rule_version_id, host_marked_wrong: false,
   });
-  const { patch, action } = applyReading(guest, out.reading, mail.receivedAt, event.closes_at);
+  if (out.reading.evidence === READER_FAILED) return "reader_failed";
+  const { patch, action } = applyReading(guest, out.reading, msg.sent_at!, event.closes_at);
   await store.updateGuest(guest.id, patch);
 
   if (action === "send_clarification") {
-    const text = cleanReply(mail.body);
+    const text = cleanReply(msg.body);
     const r = await sendToGuest(deps, event.id, guest.id, "clarification", `${guest.id}:clarification`, (e, g) => T.clarification(e, g, text));
     if (r.sent || r.reason === "duplicate") await store.updateGuest(guest.id, { clarification_sent: true, state: "CLARIFY_SENT" });
   }
-  return { matched: true, guestId: guest.id, action };
+  return action;
 }

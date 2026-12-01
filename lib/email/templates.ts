@@ -18,6 +18,16 @@ export const clarification = (e: Event, g: Guest, unclearText: string): Rendered
   body: `Hi ${g.name},\n\nThanks for your reply. We weren't quite sure what you meant:\n\n> ${unclearText.trim().slice(0, 300).replace(/\n/g, "\n> ")}\n\nCould you reply with a clear yes or no, and the total number of people (including you)?\n\nThank you,\nBasil & Brass`,
 });
 
+/** Sent once when a guest's reply is read as YES: what we recorded, so they can correct it by replying. */
+export const confirmation = (e: Event, g: Guest): Rendered => {
+  const party = 1 + g.plus_ones;
+  const diet = [...g.dietary.map((d) => `you: ${d.replace(/_/g, " ")}`), ...g.plus_one_dietary.map((d, i) => `guest ${i + 1}: ${d.replace(/_/g, " ")}`)];
+  return {
+    subject: `Thanks, we've got your RSVP: ${e.name}`,
+    body: `Hi ${g.name},\n\nThank you for your reply. Here is what we've noted for ${e.name}:\n\n- Coming: yes\n- Party: ${party} ${party === 1 ? "person (just you)" : `people (you + ${g.plus_ones})`}\n- Dietary requirements: ${diet.length ? diet.join(", ") : "none"}\n\nIf anything here is wrong or changes, just reply to this email.\n\nWarm regards,\nBasil & Brass`,
+  };
+};
+
 export const waitlist = (e: Event, g: Guest): Rendered => ({
   subject: `You're on the waitlist: ${e.name}`,
   body: `Hi ${g.name},\n\nThank you for replying. ${e.name} is now full, so you don't have a seat yet. You're on the waitlist, and we'll email you if a seat opens up.\n\nWarm regards,\nBasil & Brass`,
@@ -42,7 +52,7 @@ export const unmatchedNotice = (from: string, subject: string): Rendered => ({
 
 export interface FailedSend { kind: string; to: string; attempts: number; delivered: boolean }
 const KIND_LABEL: Record<string, string> = {
-  invite: "Invitation", reminder: "Reminder", clarification: "Clarification", waitlist: "Waitlist notice",
+  invite: "Invitation", reminder: "Reminder", clarification: "Clarification", confirmation: "Confirmation", waitlist: "Waitlist notice",
   final: "Final headcount", escalation: "Escalation", unmatched_notice: "Unmatched-reply notice",
 };
 export const sendFailure = (e: Event, failed: FailedSend[]): Rendered => {

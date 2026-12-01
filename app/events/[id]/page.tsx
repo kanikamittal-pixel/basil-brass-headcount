@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Event · Basil & Brass Headcount" };
 
 const KIND: Record<Message["kind"], string> = {
-  invite: "Invitation", reminder: "Reminder", clarification: "Clarification", waitlist: "Waitlist", final: "Final headcount",
+  invite: "Invitation", reminder: "Reminder", clarification: "Clarification", confirmation: "Confirmation", waitlist: "Waitlist", final: "Final headcount",
   escalation: "Escalation", file_error: "File problem", unmatched_notice: "Unmatched reply", send_failure: "Delivery problem",
   reply: "Reply", auto_reply: "Auto-reply",
 };
