@@ -2,7 +2,7 @@ import { getDeps } from "@/lib/deps";
 import { learningData } from "@/lib/dashboard/learning";
 import type { RuleVersion } from "@/lib/types";
 import { AdminButton } from "../AdminButton";
-import { C, card, h2, pct, pill, Shell, time } from "../ui";
+import { Bars, C, card, Eyebrow, h2, Hero, pct, pill, Shell, Stat, time } from "../ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Rules & learning · Basil & Brass Headcount" };
@@ -51,26 +51,27 @@ export default async function RulesAndLearning() {
 
   return (
     <Shell tab="rules">
-      <h1 style={{ margin: 0, fontSize: 32 }}>Rules &amp; learning</h1>
-      <p style={{ margin: "4px 0 20px", color: C.muted, maxWidth: 760 }}>
-        How the reader learns: you mark replies it misread → “Find misreads” suggests a rule → nothing changes until you approve it → new events use the latest approved rule.
-      </p>
+      <Hero
+        eyebrow="Rules & learning" before="A reader that" accent="learns" after="from your corrections"
+        sub="Mark replies it misread → “Find misreads” suggests a rule → nothing changes until you approve it → new events use the latest approved rule."
+        aside={<Bars title="How the reader is doing" items={[
+          { label: "Replies read", value: d.stats.readings, color: C.teal },
+          { label: "Misread", value: d.stats.misreads, color: C.coral },
+          { label: "Clarified", value: d.stats.clarified, color: C.yellow },
+          { label: "Rules waiting", value: d.suggested.length, color: C.green },
+        ]} caption="All events so far." />}
+      />
 
-      <section aria-label="Learning summary" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 24 }}>
-        {stats.map(([label, value, sub]) => (
-          <div key={label} style={card}>
-            <div style={{ fontSize: 13, color: C.muted, fontWeight: 500 }}>{label}</div>
-            <div style={{ fontSize: 30, fontWeight: 600 }}>{value}</div>
-            <div style={{ fontSize: 13, color: C.muted }}>{sub}</div>
-          </div>
-        ))}
+      <Eyebrow>At a glance</Eyebrow>
+      <section aria-label="Learning summary" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, margin: "8px 0 36px" }}>
+        {stats.map(([label, value, sub], i) => <Stat key={label} label={label} value={value} sub={sub} color={[C.teal, C.coral, C.yellow, C.green][i]} />)}
       </section>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
         <div style={{ flex: "999 1 560px", minWidth: 0, display: "grid", gap: 24 }}>
           <section aria-labelledby="mis-h" style={card}>
             <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-              <h2 id="mis-h" style={h2}>Misreads you marked</h2>
+              <div><Eyebrow>Corrections</Eyebrow><h2 id="mis-h" style={h2}>Misreads you marked</h2></div>
               <AdminButton url="/api/rules/suggest" label="Find misreads" primary />
             </div>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: C.muted }}>“Find misreads” asks the AI to suggest rule changes from these. Mark misreads from an event's guest list on the <a href="/dashboard">Events</a> tab.</p>
@@ -96,7 +97,7 @@ export default async function RulesAndLearning() {
           </section>
 
           <section aria-labelledby="acc-h" style={card}>
-            <h2 id="acc-h" style={h2}>Headcount vs who actually came</h2>
+            <Eyebrow>Accuracy</Eyebrow><h2 id="acc-h" style={h2}>Headcount vs who actually came</h2>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: C.muted }}>From the attendance you enter after each event (event page → Enter actual attendance).</p>
             {d.accuracy.length === 0 ? <p style={{ color: C.body }}>No attendance entered yet.</p> : (
               <div style={{ overflowX: "auto", marginTop: 12 }}>
@@ -121,7 +122,7 @@ export default async function RulesAndLearning() {
         </div>
 
         <aside aria-labelledby="rules-h" style={{ ...card, flex: "1 1 360px", minWidth: 0 }}>
-          <h2 id="rules-h" style={h2}>Reader rules</h2>
+          <Eyebrow>Rules</Eyebrow><h2 id="rules-h" style={h2}>Reader rules</h2>
           <h3 style={{ fontSize: 15, margin: "16px 0 0" }}>In use for new events</h3>
           {d.current ? <Rule r={d.current} /> : <p style={{ color: C.body, margin: "6px 0 0" }}>The built-in rules (no approved changes yet).</p>}
           <h3 style={{ fontSize: 15, margin: "20px 0 0" }}>Waiting for you ({d.suggested.length})</h3>

@@ -8,7 +8,7 @@ export function AdminButton({ url, label, primary = false }: { url: string; labe
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
       <button type="button" disabled={busy}
-        style={{ minHeight: 44, padding: "0 16px", borderRadius: 10, font: "inherit", fontWeight: 600, cursor: "pointer", border: "1px solid #2F5D50", background: primary ? "#2F5D50" : "#fff", color: primary ? "#fff" : "#2F5D50" }}
+        style={{ minHeight: 44, padding: "0 16px", borderRadius: 6, font: "inherit", fontWeight: 600, cursor: "pointer", border: "1px solid #25706E", background: primary ? "#25706E" : "#fff", color: primary ? "#fff" : "#25706E" }}
         onClick={async () => {
           const passcode = window.prompt("Host passcode") ?? "";
           if (!passcode) return;

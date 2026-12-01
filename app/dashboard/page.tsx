@@ -4,7 +4,7 @@ import { isEventId } from "@/lib/ids";
 import { allocationMode } from "@/lib/allocate/allocate";
 import { finalPreview } from "@/lib/dashboard/finalPreview";
 import { MisreadButton } from "./MisreadButton";
-import { C, card, h2, pct, pill, Shell, time } from "./ui";
+import { Bars, C, card, Eyebrow, h2, Hero, pct, pill, Shell, Stat, time } from "./ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard · Basil & Brass Headcount" };
@@ -38,6 +38,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     : null;
   const counts = filterCounts(selGuests);
 
+  const featured = (selected ? rows.find((r) => r.id === selected.id) : rows[0]) ?? null;
   const stats: [string, string, string][] = [
     ["Open right now", `${open.length} event${open.length === 1 ? "" : "s"}`, `${invited} guests invited`],
     ["Replies so far", `${pct(replied, invited)}%`, `${replied} of ${invited} guests, open events`],
@@ -47,26 +48,33 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return (
     <Shell tab="events">
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: 12, marginBottom: 20 }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: 32 }}>Events</h1>
-          <p style={{ margin: "4px 0 0", color: C.muted }}>{rows.length} total · reload to refresh (the app checks every minute)</p>
-        </div>
-      </div>
+      <Hero
+        eyebrow="Host dashboard" before="Every" accent="RSVP," after="read and counted for you"
+        sub={<>Guests reply to your Gmail in their own words; the app reads each reply, follows up when one is unclear, and sends you the final headcount when the window closes. {rows.length} event{rows.length === 1 ? "" : "s"} so far.</>}
+        aside={featured ? (
+          <Bars
+            title={`Replies · ${featured.name} (${featured.code})`}
+            items={[
+              { label: "Coming", value: featured.coming, color: C.green },
+              { label: "Not coming", value: featured.notComing, color: C.coral },
+              { label: "Unclear", value: featured.unclear, color: C.yellow },
+              { label: "No reply", value: featured.noReply, color: C.teal },
+            ]}
+            caption={<>{featured.seats} of {featured.capacity} seats · {featured.open ? "open now" : `closed ${time(featured.closedAt!)}`} · <a href={`/dashboard?event=${featured.id}#guests`} style={{ color: C.brand }}>see guests</a></>}
+          />
+        ) : undefined}
+      />
 
-      <section aria-label="Summary" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 24 }}>
+      <Eyebrow>At a glance</Eyebrow>
+      <section aria-label="Summary" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, margin: "8px 0 36px" }}>
         {stats.map(([label, value, sub], i) => (
-          <div key={label} style={{ ...card, ...(i === 3 && attention.length ? { background: "#FFF6E3", borderColor: "#E9D7AE" } : {}) }}>
-            <div style={{ fontSize: 13, color: C.muted, fontWeight: 500 }}>{label}</div>
-            <div style={{ fontSize: 30, fontWeight: 600 }}>{value}</div>
-            <div style={{ fontSize: 13, color: C.muted }}>{sub}</div>
-          </div>
+          <Stat key={label} label={label} value={value} sub={sub} color={[C.teal, C.green, C.yellow, C.coral][i]} warn={i === 3 && attention.length > 0} />
         ))}
       </section>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
         <section aria-labelledby="ev-h" style={{ ...card, padding: 0, flex: "999 1 560px", minWidth: 0 }}>
-          <h2 id="ev-h" style={{ ...h2, padding: "18px 20px", borderBottom: `1px solid ${C.soft}` }}>All events</h2>
+          <div style={{ padding: "20px 22px 14px", borderBottom: `1px solid ${C.soft}` }}><Eyebrow>Your events</Eyebrow><h2 id="ev-h" style={h2}>All events</h2></div>
           {rows.length === 0 ? <p style={{ padding: "0 20px", color: C.body }}>No events yet. <a href="/">Upload a guest list</a> to start one.</p> : (
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", minWidth: 720, borderCollapse: "collapse", fontSize: 14 }}>
@@ -88,7 +96,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                         </td>
                         <td style={{ padding: "14px 16px", minWidth: 140 }}>
                           <div style={{ fontSize: 13 }}>{r.replied} of {r.guests} ({pct(r.replied, r.guests)}%)</div>
-                          <div aria-hidden="true" style={{ height: 6, background: C.soft, borderRadius: 99, marginTop: 6 }}><div style={{ height: 6, borderRadius: 99, background: C.brand, width: `${pct(r.replied, r.guests)}%` }} /></div>
+                          <div aria-hidden="true" style={{ height: 6, background: C.soft, borderRadius: 99, marginTop: 6 }}><div style={{ height: 6, borderRadius: 99, background: C.teal, width: `${pct(r.replied, r.guests)}%` }} /></div>
                         </td>
                         <td style={{ padding: "14px 16px", fontVariantNumeric: "tabular-nums" }}><b>{r.seats}</b><span style={{ color: C.muted }}> / {r.capacity}</span></td>
                         <td style={{ padding: "14px 16px", fontSize: 13, color: C.body }}>{r.coming} coming · {r.notComing} not · {r.unclear} unclear · {r.noReply} no reply</td>
@@ -102,7 +110,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </section>
 
         <aside aria-labelledby="att-h" style={{ flex: "1 1 320px", minWidth: 0, display: "grid", gap: 12 }}>
-          <h2 id="att-h" style={h2}>Needs your attention</h2>
+          <div><Eyebrow>To do</Eyebrow><h2 id="att-h" style={h2}>Needs your attention</h2></div>
           {attention.length === 0 && <p style={{ ...card, margin: 0, color: C.body }}>Nothing right now.</p>}
           {attention.map((a, i) => (
             <article key={i} style={card}>
@@ -117,7 +125,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {selected && (
         <section id="guests" aria-labelledby="g-h" style={{ ...card, padding: 0, marginTop: 24 }}>
           <div style={{ padding: "18px 20px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, borderBottom: `1px solid ${C.soft}` }}>
-            <h2 id="g-h" style={h2}>Guests · {selected.name} <span style={{ color: C.muted, fontWeight: 400, fontSize: 15 }}>{selected.event_code}</span></h2>
+            <div><Eyebrow>Guest list</Eyebrow><h2 id="g-h" style={h2}>Guests · {selected.name} <span style={{ color: C.muted, fontWeight: 400, fontSize: 15 }}>{selected.event_code}</span></h2></div>
             <nav aria-label="Filter guests" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {GUEST_FILTERS.map((f) => {
                 const on = f.id === filter;
@@ -165,8 +173,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       )}
       {selected && preview && (
         <section aria-labelledby="fin-h" style={{ ...card, marginTop: 24 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
-            <h2 id="fin-h" style={h2}>Final headcount email</h2>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: 8 }}>
+            <div><Eyebrow>Sent to you at close</Eyebrow><h2 id="fin-h" style={h2}>Final headcount email</h2></div>
             <span style={preview.mode === "sent" ? pill(C.brandSoft, "#1F4238") : preview.mode === "not_sent_yet" ? pill("#FFF1CC", "#6B4A00") : pill(C.soft, C.body)}>
               {preview.mode === "sent" ? `Sent ${time(preview.sentAt!)}` : preview.mode === "not_sent_yet" ? "Window closed, email not delivered yet (retrying)" : "Preview: if the window closed now"}
             </span>
