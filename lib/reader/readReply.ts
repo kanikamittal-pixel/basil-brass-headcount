@@ -31,27 +31,33 @@ export const readReply: Reader = async ({ guestName, emailBody, isClarificationR
   const PROMPT_VERSION = promptVersion(opts?.ruleVersionId);
   if (!text) return { reading: unclearReading("empty"), model, promptVersion: PROMPT_VERSION, raw: null };
   let raw: string | null = null;
-  try {
-    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model,
-        temperature: 0,
-        messages: [
-          { role: "system", content: systemPrompt(opts?.dietaryCategories, opts?.extraInstructions) },
-          { role: "user", content: userPrompt(guestName, text.slice(0, 4000), isClarificationReply) },
-        ],
-        response_format: { type: "json_schema", json_schema: { name: "reply_reading", strict: true, schema: replyReadingJsonSchema } },
-      }),
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!res.ok) throw new Error(`openrouter ${res.status}`);
-    const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-    raw = data.choices?.[0]?.message?.content ?? null;
-    const json = raw ? JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()) : null;
-    return { reading: postProcess(json, text, opts?.dietaryCategories), model, promptVersion: PROMPT_VERSION, raw };
-  } catch {
-    return { reading: unclearReading("reader_error"), model, promptVersion: PROMPT_VERSION, raw };
+  // Two attempts: one temporary failure (network, 5xx, timeout, bad JSON) must not turn a clear reply into "unclear".
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model,
+          temperature: 0,
+          messages: [
+            { role: "system", content: systemPrompt(opts?.dietaryCategories, opts?.extraInstructions) },
+            { role: "user", content: userPrompt(guestName, text.slice(0, 4000), isClarificationReply) },
+          ],
+          response_format: { type: "json_schema", json_schema: { name: "reply_reading", strict: true, schema: replyReadingJsonSchema } },
+        }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!res.ok) throw new Error(`openrouter ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
+      const data = (await res.json()) as { choices?: { message?: { content?: string } }[]; error?: { message?: string } };
+      raw = data.choices?.[0]?.message?.content ?? null;
+      if (!raw) throw new Error(`openrouter returned no content${data.error?.message ? `: ${data.error.message}` : ""}`);
+      const json = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim());
+      return { reading: postProcess(json, text, opts?.dietaryCategories), model, promptVersion: PROMPT_VERSION, raw };
+    } catch (e) {
+      // The reason only (status, provider message, parse error); never the guest's reply text.
+      console.error(`[reader] attempt ${attempt} failed (${model}): ${(e as Error).message}`);
+    }
   }
+  return { reading: unclearReading("reader_error"), model, promptVersion: PROMPT_VERSION, raw };
 };
