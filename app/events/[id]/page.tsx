@@ -1,47 +1,149 @@
+/** Event status page for the host (opened by the event's random link): guests, emails sent, replies received. Dashboard look. */
 import { getDeps } from "@/lib/deps";
 import { isEventId } from "@/lib/ids";
+import { eventRow, STATE_LABEL } from "@/lib/dashboard/summary";
+import type { Guest, Message } from "@/lib/types";
+import { Bars, C, card, Eyebrow, h2, Hero, pill, Shell, Stat, time, button } from "@/app/dashboard/ui";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Event · Basil & Brass Headcount" };
+
+const KIND: Record<Message["kind"], string> = {
+  invite: "Invitation", reminder: "Reminder", clarification: "Clarification", waitlist: "Waitlist", final: "Final headcount",
+  escalation: "Escalation", file_error: "File problem", unmatched_notice: "Unmatched reply", send_failure: "Delivery problem",
+  reply: "Reply", auto_reply: "Auto-reply",
+};
+const statePill = (s: Guest["state"]) =>
+  s === "YES" ? pill(C.brandSoft, C.brandDark) : s === "NO" ? pill(C.soft, C.body) : s === "OPT_OUT" ? pill("#FBE9D9", "#8A3B12")
+    : s === "UNCLEAR" || s === "CLARIFY_SENT" ? pill("#FFF1CC", "#6B4A00") : pill("#E8F4F6", "#1F5560");
+const statusPill = (s: Message["status"]) =>
+  s === "sent" ? pill(C.brandSoft, C.brandDark) : s === "failed" ? pill("#FDECEA", "#9B2C1F") : pill(C.soft, C.body);
+const th = { padding: "12px 16px", fontWeight: 600 } as const;
+const td = { padding: "14px 16px" } as const;
+const headRow = { textAlign: "left", color: C.muted, fontSize: 12, textTransform: "uppercase", letterSpacing: "0.04em" } as const;
+
+function Table({ head, children, minWidth }: { head: string[]; children: React.ReactNode; minWidth: number }) {
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table style={{ width: "100%", minWidth, borderCollapse: "collapse", fontSize: 14 }}>
+        <thead><tr style={headRow}>{head.map((h) => <th key={h} scope="col" style={th}>{h}</th>)}</tr></thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+function Section({ id, eyebrow, title, children, note }: { id: string; eyebrow: string; title: string; children: React.ReactNode; note?: React.ReactNode }) {
+  return (
+    <section aria-labelledby={id} style={{ ...card, padding: 0, marginTop: 24 }}>
+      <div style={{ padding: "20px 22px 14px", borderBottom: `1px solid ${C.soft}` }}><Eyebrow>{eyebrow}</Eyebrow><h2 id={id} style={h2}>{title}</h2></div>
+      {children}
+      {note && <p style={{ margin: 0, padding: "12px 22px", fontSize: 13, color: C.muted, borderTop: `1px solid ${C.soft}` }}>{note}</p>}
+    </section>
+  );
+}
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { store } = await getDeps();
+  const { store, clock } = await getDeps();
   // Only the event's random id (the link the host gets after upload) opens this page. The event code (EV-01) is in every
   // guest email subject, so looking events up by code would let a guest see the whole guest list.
   const event = isEventId(id) ? await store.getEvent(id) : null;
-  if (!event) return <main><h1>Event not found</h1></main>;
+  if (!event) {
+    return (
+      <Shell tab="events">
+        <Hero eyebrow="Event" before="Event" accent="not found" sub={<>This link doesn&apos;t match an event. Open your events from the <a href="/dashboard">dashboard</a>.</>} />
+      </Shell>
+    );
+  }
   const [guests, messages, results] = await Promise.all([store.listGuests(event.id), store.listMessages({ eventId: event.id }), store.listFinalResults(event.id)]);
   const byGuest = new Map(results.map((r) => [r.guest_id, r]));
   const outbound = messages.filter((m) => m.direction === "out");
+  const inbound = messages.filter((m) => m.direction === "in");
+  const row = eventRow(event, guests, results);
+  const mins = Math.max(0, Math.round((+event.closes_at - +clock.now()) / 60000));
+  const name = new Map(guests.map((g) => [g.id, `${g.name} (${g.guest_code})`]));
+
   return (
-    <main style={{ fontFamily: "system-ui", maxWidth: 960, margin: "2rem auto", padding: "0 1rem" }}>
-      <h1>[{event.event_code}] {event.name}</h1>
-      <p>
-        Capacity {event.venue_capacity} · window closes {event.closes_at.toISOString()} · {event.closed_at ? `closed ${event.closed_at.toISOString()}` : "open"}
-      </p>
-      <h2>Guests</h2>
-      <table cellPadding={6} style={{ borderCollapse: "collapse", width: "100%" }}>
-        <thead><tr><th align="left">ID</th><th align="left">Name</th><th align="left">VIP</th><th align="left">State</th><th align="left">+1</th><th align="left">Reminders</th><th align="left">Final</th><th align="left">Seats</th></tr></thead>
-        <tbody>
+    <Shell tab="events">
+      <Hero
+        eyebrow={`Event · ${event.event_code}`} before={event.name} accent={row.open ? "is open" : "is closed"}
+        sub={<>
+          {row.open ? `RSVP window closes in ${mins} min (${time(event.closes_at)}).` : `RSVP window closed ${time(event.closed_at!)}.`} Venue capacity {event.venue_capacity}, reminders every {event.reminder_gap_minutes} min.
+          <span style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 16 }}>
+            <a href={`/dashboard?event=${event.id}#guests`} style={button(true)}>Open on the dashboard</a>
+            <a href={`/events/${event.id}/actuals`} style={button(false)}>Enter actual attendance</a>
+          </span>
+        </>}
+        aside={<Bars title={`Replies · ${event.event_code}`} items={[
+          { label: "Coming", value: row.coming, color: C.green },
+          { label: "Not coming", value: row.notComing, color: C.coral },
+          { label: "Unclear", value: row.unclear, color: C.yellow },
+          { label: "No reply", value: row.noReply, color: C.teal },
+        ]} caption={`${row.replied} of ${row.guests} guests replied.`} />}
+      />
+
+      <Eyebrow>At a glance</Eyebrow>
+      <section aria-label="Summary" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginTop: 8 }}>
+        <Stat label="Guests" value={String(row.guests)} sub={`${guests.filter((g) => g.vip).length} VIP`} color={C.teal} />
+        <Stat label="Replied" value={`${row.replied} / ${row.guests}`} sub={`${row.coming} coming · ${row.notComing} not`} color={C.green} />
+        <Stat label="Seats" value={`${row.seats} / ${row.capacity}`} sub="guests + plus-ones" color={C.yellow} />
+        <Stat label="Emails" value={String(outbound.length)} sub={`${outbound.filter((m) => m.status === "failed").length} failed attempts · ${inbound.length} received`} color={C.coral} />
+      </section>
+
+      <Section id="g-h" eyebrow="Guest list" title={`Guests (${guests.length})`} note={row.open ? undefined : "Final status and seats are the allocation sent in your final headcount email."}>
+        <Table minWidth={820} head={["Guest", "Email", "Reply", "Plus-ones", "Reminders", "Final", "Seats"]}>
           {guests.map((g) => {
             const r = byGuest.get(g.id);
             return (
-              <tr key={g.id} style={{ borderTop: "1px solid #ddd" }}>
-                <td>{g.guest_code}</td><td>{g.name}</td><td>{g.vip ? "VIP" : ""}</td><td>{g.state}{g.do_not_contact ? " (DNC)" : ""}</td>
-                <td>{g.plus_ones}</td><td>{g.reminders_sent}</td><td>{r?.status ?? "-"}</td><td>{r?.party_size ?? "-"}</td>
+              <tr key={g.id} style={{ borderTop: `1px solid ${C.soft}`, verticalAlign: "top" }}>
+                <td style={td}><div style={{ fontWeight: 600 }}>{g.name} {g.vip && <span style={{ ...pill(C.ink, "#fff"), fontSize: 11, padding: "1px 7px" }}>VIP</span>}</div><div style={{ fontSize: 13, color: C.muted }}>{g.guest_code}</div></td>
+                <td style={{ ...td, overflowWrap: "anywhere", color: C.body }}>{g.email}</td>
+                <td style={td}><span style={statePill(g.state)}>{STATE_LABEL[g.state]}</span>{g.do_not_contact && <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>Do not contact</div>}</td>
+                <td style={{ ...td, fontVariantNumeric: "tabular-nums" }}>{g.plus_ones}</td>
+                <td style={{ ...td, fontVariantNumeric: "tabular-nums" }}>{g.reminders_sent}</td>
+                <td style={td}>{r?.status ?? "—"}</td>
+                <td style={{ ...td, fontVariantNumeric: "tabular-nums" }}>{r?.party_size ?? "—"}</td>
               </tr>
             );
           })}
-        </tbody>
-      </table>
-      <h2>Emails sent ({outbound.length})</h2>
-      <ul>
-        {outbound.map((m) => (<li key={m.id}>{m.sent_at?.toISOString() ?? m.status} · {m.kind} · to {m.to_email} · {m.subject} [{m.status}]</li>))}
-      </ul>
-      <h2>Replies received ({messages.length - outbound.length})</h2>
-      <ul>
-        {messages.filter((m) => m.direction === "in").map((m) => (<li key={m.id}>{m.kind}{m.late ? " (late)" : ""}{m.matched ? "" : " (unmatched)"} · {m.subject}</li>))}
-      </ul>
-    </main>
+        </Table>
+      </Section>
+
+      <Section id="o-h" eyebrow="Sent" title={`Emails sent (${outbound.length})`}>
+        {outbound.length === 0 ? <p style={{ padding: "0 22px", color: C.body }}>Nothing sent yet. Invitations go out within a minute of upload.</p> : (
+          <Table minWidth={820} head={["When", "Email", "To", "Subject", "Status"]}>
+            {outbound.map((m) => (
+              <tr key={m.id} style={{ borderTop: `1px solid ${C.soft}`, verticalAlign: "top" }}>
+                <td style={{ ...td, whiteSpace: "nowrap", color: C.body }}>{m.sent_at ? time(m.sent_at) : "—"}</td>
+                <td style={{ ...td, fontWeight: 600 }}>{KIND[m.kind]}</td>
+                <td style={{ ...td, overflowWrap: "anywhere", color: C.body }}>{m.to_email}</td>
+                <td style={{ ...td, color: C.body }}>{m.subject}</td>
+                <td style={td}><span style={statusPill(m.status)}>{m.status}</span></td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Section>
+
+      <Section id="i-h" eyebrow="Received" title={`Replies received (${inbound.length})`}>
+        {inbound.length === 0 ? <p style={{ padding: "0 22px", color: C.body }}>No replies yet. Guests reply to your Gmail; the app picks replies up every minute.</p> : (
+          <Table minWidth={720} head={["When", "From guest", "Subject", "Note"]}>
+            {inbound.map((m) => (
+              <tr key={m.id} style={{ borderTop: `1px solid ${C.soft}`, verticalAlign: "top" }}>
+                <td style={{ ...td, whiteSpace: "nowrap", color: C.body }}>{m.sent_at ? time(m.sent_at) : "—"}</td>
+                <td style={{ ...td, fontWeight: 600 }}>{m.guest_id ? name.get(m.guest_id) : "Unknown sender"}</td>
+                <td style={{ ...td, color: C.body }}>{m.subject}</td>
+                <td style={td}>
+                  {m.kind === "auto_reply" ? <span style={pill(C.soft, C.body)}>Auto-reply, ignored</span>
+                    : m.late ? <span style={pill("#FFF1CC", "#6B4A00")}>Late, not counted</span>
+                    : !m.matched ? <span style={pill("#FDECEA", "#9B2C1F")}>Unmatched</span>
+                    : <span style={pill(C.brandSoft, C.brandDark)}>Read</span>}
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Section>
+    </Shell>
   );
 }

@@ -51,7 +51,7 @@ export const GUEST_FILTERS: { id: GuestFilter; label: string; states: Guest["sta
 ];
 export const asGuestFilter = (s: string | undefined): GuestFilter => (GUEST_FILTERS.some((f) => f.id === s) ? (s as GuestFilter) : "all");
 
-const STATE_LABEL: Record<Guest["state"], string> = {
+export const STATE_LABEL: Record<Guest["state"], string> = {
   PENDING: "Not invited yet", INVITED: "No reply", AWAITING: "No reply", YES: "Coming", NO: "Not coming",
   UNCLEAR: "Unclear", CLARIFY_SENT: "Asked again", OPT_OUT: "Stopped emails",
 };
