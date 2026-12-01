@@ -14,10 +14,18 @@ export const unclearReading = (evidence = ""): ReplyReading => ({
 });
 
 /** Deterministic post-rules applied to any model output (HR-11). */
+const SOLO = /\b(alone|just me|only me|by myself|myself only|just one|only one|(1|one) person|1 pax)\b/i;
+const BRINGS = /\b(bring|bringing|with|plus|and my|\+ ?\d)|\+ ?\d|\b(2|3|4|5|two|three|four|five) (people|persons|of us|pax)\b/i;
+
 export function postProcess(rawJson: unknown, cleanedText: string, categories?: readonly string[]): ReplyReading {
   const parsed = makeReadingSchema(categories).safeParse(rawJson);
   if (!parsed.success) return unclearReading("invalid_model_output");
   const r = { ...parsed.data };
+  // Deterministic guard: "alone", "just me", "1 person", "just one" mean nobody extra, whatever the model says.
+  if (r.plus_ones > 0 && SOLO.test(cleanedText) && !BRINGS.test(cleanedText)) {
+    r.plus_ones = 0;
+    r.plus_one_dietary = [];
+  }
   if (r.confidence < CONFIDENCE_FLOOR || HEDGE.test(cleanedText)) {
     r.attendance = "unclear";
   }

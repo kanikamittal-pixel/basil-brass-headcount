@@ -1,5 +1,5 @@
 /** The AI reader retries once: one temporary failure must not turn a clear reply into "unclear". */
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readReply } from "@/lib/reader/readReply";
 
 const ok = (reading: object) => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(reading) } }] }), { status: 200 });
@@ -31,4 +31,16 @@ it("two failures: falls back to unclear (reader_error), logs the reason, never t
   expect(log).toHaveBeenCalledTimes(2);
   expect(String(log.mock.calls[0][0])).toContain("openrouter 429");
   expect(log.mock.calls.flat().join(" ")).not.toContain("vegan");
+});
+
+describe("solo guard: a total of one person is never read as a plus-one", () => {
+  const out = (plus: number) => ({ attendance: "yes", plus_ones: plus, dietary: [], plus_one_dietary: plus ? ["vegan"] : [], opt_out: false, confidence: 1, evidence: "x" });
+  it.each(["Yes I am coming\n1 person", "Just one.", "Yes, I will come. (Alone)", "yes, just me"])("%j -> plus_ones 0", async (text) => {
+    const { postProcess } = await import("@/lib/reader/readReply");
+    expect(postProcess(out(1), text)).toMatchObject({ plus_ones: 0, plus_one_dietary: [] });
+  });
+  it.each(["Yes! Bringing 1 person with me.", "yes +1", "yes, 2 people", "coming with my wife, just one dish request"])("%j keeps the plus-one", async (text) => {
+    const { postProcess } = await import("@/lib/reader/readReply");
+    expect(postProcess(out(1), text).plus_ones).toBe(1);
+  });
 });

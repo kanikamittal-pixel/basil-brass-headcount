@@ -1,8 +1,9 @@
-/** Event status page for the host (opened by the event's random link): guests, emails sent, replies received. Dashboard look. */
+/** Event status page for the host (opened by the event's random link): guests, emails sent (with their text), replies received with what the AI read from each. Dashboard look. */
 import { getDeps } from "@/lib/deps";
 import { isEventId } from "@/lib/ids";
 import { eventRow, STATE_LABEL } from "@/lib/dashboard/summary";
-import type { Guest, Message } from "@/lib/types";
+import type { Guest, Message, StoredReading } from "@/lib/types";
+import { cleanReply } from "@/lib/reader/clean";
 import { Bars, C, card, Eyebrow, h2, Hero, pill, Shell, Stat, time, button } from "@/app/dashboard/ui";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,30 @@ const KIND: Record<Message["kind"], string> = {
 const statePill = (s: Guest["state"]) =>
   s === "YES" ? pill(C.brandSoft, C.brandDark) : s === "NO" ? pill(C.soft, C.body) : s === "OPT_OUT" ? pill("#FBE9D9", "#8A3B12")
     : s === "UNCLEAR" || s === "CLARIFY_SENT" ? pill("#FFF1CC", "#6B4A00") : pill("#E8F4F6", "#1F5560");
+const pre: React.CSSProperties = { whiteSpace: "pre-wrap", fontFamily: "inherit", fontSize: 13, margin: "8px 0 0", color: C.body, overflowWrap: "anywhere" };
+const ATT: Record<string, [string, string, string]> = {
+  yes: ["Coming", "#E3F6E8", "#1F6B33"], no: ["Not coming", "#FDECEA", "#9B2C1F"], unclear: ["Unclear", "#FFF1CC", "#6B4A00"],
+};
+
+/** What the AI read from one reply: attendance, party size, dietary needs, the phrase it based that on, and whether the host flagged it. */
+function ReadingCell({ rd, open }: { rd?: StoredReading; open: boolean }) {
+  if (!rd) return <span style={pill(C.soft, C.body)}>{open ? "Waiting to be read" : "Not read"}</span>;
+  const r = rd.reading;
+  if (r.evidence === "reader_error") return <span style={pill("#FDECEA", "#9B2C1F")}>Reader failed, will retry</span>;
+  const [label, bg, fg] = ATT[r.attendance] ?? ATT.unclear;
+  const diet = [...r.dietary, ...r.plus_one_dietary.map((d) => `guest: ${d}`)].map((d) => d.replace(/_/g, " "));
+  return (
+    <div style={{ display: "grid", gap: 4, fontSize: 13 }}>
+      <div><span style={pill(bg, fg)}>{label}</span>{rd.host_marked_wrong && <span style={{ ...pill("#FDECEA", "#9B2C1F"), marginLeft: 6 }}>Marked as misread</span>}</div>
+      {r.attendance === "yes" && <div>Party: <strong>{1 + r.plus_ones}</strong> {r.plus_ones ? `(guest + ${r.plus_ones})` : "(just the guest)"}</div>}
+      <div>Dietary: {diet.length ? diet.join(", ") : "none"}</div>
+      {r.opt_out && <div>Asked to stop emails</div>}
+      <div style={{ color: C.muted }}>Based on: “{r.evidence}”</div>
+      <div style={{ color: C.muted, fontSize: 12 }}>Confidence {Math.round(r.confidence * 100)}% · {rd.model}</div>
+    </div>
+  );
+}
+
 const statusPill = (s: Message["status"]) =>
   s === "sent" ? pill(C.brandSoft, C.brandDark) : s === "failed" ? pill("#FDECEA", "#9B2C1F") : pill(C.soft, C.body);
 const th = { padding: "12px 16px", fontWeight: 600 } as const;
@@ -55,7 +80,10 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       </Shell>
     );
   }
-  const [guests, messages, results] = await Promise.all([store.listGuests(event.id), store.listMessages({ eventId: event.id }), store.listFinalResults(event.id)]);
+  const [guests, messages, results, readings] = await Promise.all([store.listGuests(event.id), store.listMessages({ eventId: event.id }), store.listFinalResults(event.id), store.listReadings({ eventId: event.id })]);
+  // Latest reading per reply (a reply can be read more than once if the reader failed first).
+  const readingOf = new Map<string, StoredReading>();
+  for (const rd of [...readings].sort((a, b) => +new Date(a.created_at) - +new Date(b.created_at))) readingOf.set(rd.message_id, rd);
   const byGuest = new Map(results.map((r) => [r.guest_id, r]));
   const outbound = messages.filter((m) => m.direction === "out");
   const inbound = messages.filter((m) => m.direction === "in");
@@ -117,7 +145,9 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                 <td style={{ ...td, whiteSpace: "nowrap", color: C.body }}>{m.sent_at ? time(m.sent_at) : "—"}</td>
                 <td style={{ ...td, fontWeight: 600 }}>{KIND[m.kind]}</td>
                 <td style={{ ...td, overflowWrap: "anywhere", color: C.body }}>{m.to_email}</td>
-                <td style={{ ...td, color: C.body }}>{m.subject}</td>
+                <td style={{ ...td, color: C.body }}>
+                  <details><summary style={{ cursor: "pointer" }}>{m.subject}</summary><pre style={pre}>{m.body}</pre></details>
+                </td>
                 <td style={td}><span style={statusPill(m.status)}>{m.status}</span></td>
               </tr>
             ))}
@@ -127,17 +157,20 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
       <Section id="i-h" eyebrow="Received" title={`Replies received (${inbound.length})`}>
         {inbound.length === 0 ? <p style={{ padding: "0 22px", color: C.body }}>No replies yet. Guests reply to your Gmail; the app picks replies up every minute.</p> : (
-          <Table minWidth={720} head={["When", "From guest", "Subject", "Note"]}>
+          <Table minWidth={980} head={["When", "From guest", "What they wrote", "What the AI read"]}>
             {inbound.map((m) => (
               <tr key={m.id} style={{ borderTop: `1px solid ${C.soft}`, verticalAlign: "top" }}>
                 <td style={{ ...td, whiteSpace: "nowrap", color: C.body }}>{m.sent_at ? time(m.sent_at) : "—"}</td>
                 <td style={{ ...td, fontWeight: 600 }}>{m.guest_id ? name.get(m.guest_id) : "Unknown sender"}</td>
-                <td style={{ ...td, color: C.body }}>{m.subject}</td>
+                <td style={{ ...td, color: C.body, maxWidth: 380 }}>
+                  <pre style={{ ...pre, margin: 0 }}>{cleanReply(m.body) || "(empty)"}</pre>
+                  <details style={{ marginTop: 6, fontSize: 12 }}><summary style={{ cursor: "pointer", color: C.muted }}>Full email</summary><pre style={pre}>{m.body}</pre></details>
+                </td>
                 <td style={td}>
                   {m.kind === "auto_reply" ? <span style={pill(C.soft, C.body)}>Auto-reply, ignored</span>
                     : m.late ? <span style={pill("#FFF1CC", "#6B4A00")}>Late, not counted</span>
                     : !m.matched ? <span style={pill("#FDECEA", "#9B2C1F")}>Unmatched</span>
-                    : <span style={pill(C.brandSoft, C.brandDark)}>Read</span>}
+                    : <ReadingCell rd={readingOf.get(m.id)} open={row.open} />}
                 </td>
               </tr>
             ))}
