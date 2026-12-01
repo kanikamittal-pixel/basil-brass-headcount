@@ -27,7 +27,7 @@ export async function suggestFixes(
 ): Promise<Suggestion[]> {
   if (!misreads.length) return [];
   const f = opts.fetchImpl ?? fetch;
-  const model = process.env.MISREAD_MODEL || "google/gemini-4-neon";
+  const model = process.env.MISREAD_MODEL || "google/gemini-3.1-flash-lite";
   const cases = misreads.slice(0, 30).map((m) => ({ model_reading: m.reading, evidence: m.reading.evidence, confidence: m.confidence }));
   try {
     const res = await f("https://openrouter.ai/api/v1/chat/completions", {

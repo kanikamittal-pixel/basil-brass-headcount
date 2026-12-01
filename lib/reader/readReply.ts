@@ -34,7 +34,7 @@ export function postProcess(rawJson: unknown, cleanedText: string, categories?: 
 
 /** OpenRouter implementation. Model from LLM_MODEL; a different backup model (LLM_FALLBACK_MODEL) gets the second attempt (ADR-0001). */
 export const readReply: Reader = async ({ guestName, emailBody, isClarificationReply }, opts) => {
-  const primary = process.env.LLM_MODEL || "google/gemini-4-neon";
+  const primary = process.env.LLM_MODEL || "google/gemini-3.1-flash-lite";
   const backup = process.env.LLM_FALLBACK_MODEL || "google/gemini-3.1-flash-lite";
   let model = primary;
   const text = cleanReply(emailBody);

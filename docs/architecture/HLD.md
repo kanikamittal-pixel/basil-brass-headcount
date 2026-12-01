@@ -19,6 +19,6 @@ close/closeEvent ─► allocate (pure) ─► report/finalReport ─► email/s
 Different models for different jobs, each from its own env var:
 | Job | Env | Default |
 |---|---|---|
-| Reply reader (high volume, cheap, JSON schema) | `LLM_MODEL` | `google/gemini-4-neon` |
-| Misread finder (v2, rare, reasoning) | `MISREAD_MODEL` | `google/gemini-4-neon` |
+| Reply reader (high volume, cheap, JSON schema) | `LLM_MODEL` | `google/gemini-3.1-flash-lite` |
+| Misread finder (v2, rare, reasoning) | `MISREAD_MODEL` | `google/gemini-3.1-flash-lite` |
 Both via OpenRouter. Build-time: design + core logic by Opus; module builds by Sonnet; fixtures/docs by Haiku.
