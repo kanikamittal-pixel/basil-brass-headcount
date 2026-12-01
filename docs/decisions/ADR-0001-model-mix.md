@@ -6,3 +6,7 @@
 ## Update, 1 Dec 2026: reader model replaced
 
 `google/gemini-2.5-flash` was retired on OpenRouter ("no provider serves this model anymore"); every live reply then came back as `reader_error` and was treated as unclear. The reader now uses `google/gemini-3.1-flash-lite` (cheap, strict JSON-schema output; Claude Haiku 5.5 was tried first but every endpoint was refused by the OpenRouter account's data-policy settings), set both as the code default and as `LLM_MODEL` on Vercel. The fixture accuracy in `docs/verification-report.md` was measured on the old model and should be re-run with `READER_LIVE=1` for the new one.
+
+## Update, 1 Dec 2026 (later): Opus reads replies, with a backup
+
+Owner decision: reading accuracy matters more than cost here (a misread confirmed "2 people" to a guest who said "1 person"). The reader now uses `anthropic/claude-opus-5.5` (about $0.007 per reply). The second attempt uses `LLM_FALLBACK_MODEL` (default `google/gemini-3.1-flash-lite`), so one model being retired or refused never leaves a reply unread. Note: the OpenRouter account's data-policy settings refused every Claude endpoint earlier today; they must allow Anthropic models or every reply falls through to the backup.

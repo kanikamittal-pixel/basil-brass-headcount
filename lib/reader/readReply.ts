@@ -32,15 +32,19 @@ export function postProcess(rawJson: unknown, cleanedText: string, categories?: 
   return r;
 }
 
-/** OpenRouter implementation. Model from LLM_MODEL (ADR-0001). */
+/** OpenRouter implementation. Model from LLM_MODEL; a different backup model (LLM_FALLBACK_MODEL) gets the second attempt (ADR-0001). */
 export const readReply: Reader = async ({ guestName, emailBody, isClarificationReply }, opts) => {
-  const model = process.env.LLM_MODEL || "google/gemini-3.1-flash-lite";
+  const primary = process.env.LLM_MODEL || "anthropic/claude-opus-5.5";
+  const backup = process.env.LLM_FALLBACK_MODEL || "google/gemini-3.1-flash-lite";
+  let model = primary;
   const text = cleanReply(emailBody);
   const PROMPT_VERSION = promptVersion(opts?.ruleVersionId);
   if (!text) return { reading: unclearReading("empty"), model, promptVersion: PROMPT_VERSION, raw: null };
   let raw: string | null = null;
-  // Two attempts: one temporary failure (network, 5xx, timeout, bad JSON) must not turn a clear reply into "unclear".
+  // Two attempts: one failure (network, 5xx, timeout, bad JSON, model retired or refused) must not leave a clear reply unread.
+  // The second attempt uses the backup model, so one model going away does not stop reading.
   for (let attempt = 1; attempt <= 2; attempt++) {
+    model = attempt === 1 ? primary : backup;
     try {
       const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",

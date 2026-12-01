@@ -44,3 +44,17 @@ describe("solo guard: a total of one person is never read as a plus-one", () => 
     expect(postProcess(out(1), text).plus_ones).toBe(1);
   });
 });
+
+it("second attempt uses the backup model, and the reading records which model read it", async () => {
+  vi.stubEnv("LLM_MODEL", "primary/model"); vi.stubEnv("LLM_FALLBACK_MODEL", "backup/model");
+  const seen: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => {
+    const m = JSON.parse(String(init.body)).model; seen.push(m);
+    return m === "primary/model" ? new Response("refused", { status: 404 })
+      : ok({ attendance: "yes", plus_ones: 0, dietary: [], plus_one_dietary: [], opt_out: false, confidence: 1, evidence: "yes" });
+  }));
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const out = await readReply({ guestName: "A", emailBody: "yes", isClarificationReply: false });
+  expect(seen).toEqual(["primary/model", "backup/model"]);
+  expect(out).toMatchObject({ model: "backup/model", reading: { attendance: "yes" } });
+});
