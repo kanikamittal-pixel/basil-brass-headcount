@@ -9,6 +9,7 @@ import { Bars, C, card, Eyebrow, h2, Hero, pill, Shell, Stat, time, button } fro
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Event · Basil & Brass Headcount" };
 
+import { AutoRefresh } from "@/app/dashboard/AutoRefresh";
 import { Conversations, KIND, pre, ReadingCell, statusPill } from "./Conversations";
 const statePill = (s: Guest["state"]) =>
   s === "YES" ? pill(C.brandSoft, C.brandDark) : s === "NO" ? pill(C.soft, C.body) : s === "OPT_OUT" ? pill("#FBE9D9", "#8A3B12")
@@ -63,6 +64,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
   return (
     <Shell tab="events">
+      {row.open && <AutoRefresh />}
       <Hero
         eyebrow={`Event · ${event.event_code}`} before={event.name} accent={row.open ? "is open" : "is closed"}
         sub={<>

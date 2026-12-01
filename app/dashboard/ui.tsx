@@ -109,7 +109,7 @@ export function Shell({ tab, children }: { tab: (typeof TABS)[number]["id"] | "u
           <a href="/" style={{ color: "#fff" }}>Upload guest list</a>
           <a href="/privacy" style={{ color: "#fff" }}>Privacy policy</a>
         </nav>
-        <div style={{ alignSelf: "end", color: "#B9D6D2" }}>The scheduler checks every minute. Reload to refresh.</div>
+        <div style={{ alignSelf: "end", color: "#B9D6D2" }}>The scheduler checks every minute; open events update on screen every 30 seconds.</div>
       </footer>
     </div>
   );

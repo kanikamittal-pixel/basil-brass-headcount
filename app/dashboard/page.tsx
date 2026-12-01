@@ -4,6 +4,7 @@ import { isEventId } from "@/lib/ids";
 import { allocationMode } from "@/lib/allocate/allocate";
 import { finalPreview } from "@/lib/dashboard/finalPreview";
 import { MisreadButton } from "./MisreadButton";
+import { AutoRefresh } from "./AutoRefresh";
 import { Conversations } from "@/app/events/[id]/Conversations";
 import { Bars, C, card, Eyebrow, h2, Hero, pct, pill, Shell, Stat, time } from "./ui";
 
@@ -56,6 +57,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return (
     <Shell tab="events">
+      {rows.some((r) => r.open) && <AutoRefresh />}
       <Hero
         eyebrow="Host dashboard" before="Every" accent="RSVP," after="read and counted for you"
         sub={<>Guests reply to your Gmail in their own words; the app reads each reply, follows up when one is unclear, and sends you the final headcount when the window closes. {rows.length} event{rows.length === 1 ? "" : "s"} so far.</>}
