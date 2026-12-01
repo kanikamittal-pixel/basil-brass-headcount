@@ -16,7 +16,12 @@ const ATT: Record<Attention["kind"], { label: string; bg: string; fg: string }> 
   unmatched: { label: "Unmatched reply", bg: "#E6EEF6", fg: "#2B5C8A" },
 };
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ event?: string; show?: string }> }) {
+const chip = (on: boolean): React.CSSProperties => ({
+  display: "inline-flex", alignItems: "center", gap: 6, minHeight: 40, padding: "0 14px", borderRadius: 99, fontSize: 14, fontWeight: 600, textDecoration: "none",
+  border: `1px solid ${on ? C.brand : C.line}`, background: on ? C.brand : "#fff", color: on ? "#fff" : C.ink,
+});
+
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ event?: string; show?: string; guest?: string }> }) {
   const sp = await searchParams;
   const { store, clock } = await getDeps();
   const events = (await store.listEvents()).sort((a, b) => +b.created_at - +a.created_at);
@@ -174,13 +179,44 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <p style={{ margin: 0, padding: "12px 20px", fontSize: 13, color: C.muted, borderTop: `1px solid ${C.soft}` }}>Misreads you mark are used by <a href="/dashboard/rules">Rules &amp; learning → Find misreads</a> to suggest better reading rules.</p>
         </section>
       )}
-      {selected && (
-        <section id="emails" aria-labelledby="em-h" style={{ ...card, padding: 0, marginTop: 24 }}>
-          <div style={{ padding: "20px 22px 0" }}><Eyebrow>Emails</Eyebrow><h2 id="em-h" style={h2}>Emails sent and received · {selected.name} <span style={{ color: C.muted, fontWeight: 400, fontSize: 15 }}>{selected.event_code}</span></h2>
-            <p style={{ margin: "6px 0 0", fontSize: 14, color: C.body }}>Every email in full, per guest, in order: what we sent (teal) and what they replied (white), with what the AI read from each reply.</p></div>
-          <Conversations guests={selGuests} messages={selMessages} readings={selReadings} open={!selected.closed_at} />
-        </section>
-      )}
+      <section id="emails" aria-labelledby="em-h" style={{ ...card, padding: 0, marginTop: 24 }}>
+        <div style={{ padding: "20px 22px 0" }}>
+          <Eyebrow>Read emails</Eyebrow>
+          <h2 id="em-h" style={h2}>Read emails by event and guest</h2>
+          <p style={{ margin: "6px 0 0", fontSize: 14, color: C.body }}>Pick an event, then a guest, to read every email in full: what we sent (teal) and what they replied (white), with what the AI read from each reply.</p>
+          <nav aria-label="Pick an event" style={{ marginTop: 14 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>1 · Event</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {events.map((e) => {
+                const on = selected?.id === e.id;
+                return <a key={e.id} href={`/dashboard?event=${e.id}#emails`} aria-current={on ? "true" : undefined} style={chip(on)}>{e.name} <span style={{ opacity: 0.75 }}>{e.event_code}</span></a>;
+              })}
+            </div>
+          </nav>
+          {selected && (
+            <nav aria-label="Pick a guest" style={{ marginTop: 14 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>2 · Guest</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {[{ code: "", label: "All guests", n: selMessages.length },
+                  ...selGuests.map((g) => ({ code: g.guest_code, label: g.name, n: selMessages.filter((m) => m.guest_id === g.id).length })),
+                  { code: "host", label: "To you (host)", n: selMessages.filter((m) => !m.guest_id).length }]
+                  .map((o) => {
+                    const on = (sp.guest ?? "") === o.code;
+                    return <a key={o.code || "all"} href={`/dashboard?event=${selected.id}${o.code ? `&guest=${encodeURIComponent(o.code)}` : ""}#emails`} aria-current={on ? "true" : undefined} style={chip(on)}>{o.label}{o.code && o.code !== "host" ? ` (${o.code})` : ""} · {o.n} email{o.n === 1 ? "" : "s"}</a>;
+                  })}
+              </div>
+            </nav>
+          )}
+        </div>
+        {!selected ? <p style={{ padding: "16px 22px 22px", margin: 0, color: C.body }}>Pick an event above to read its emails.</p> : (() => {
+          const g = sp.guest ? selGuests.find((x) => x.guest_code === sp.guest) : undefined;
+          const guests = sp.guest === "host" ? [] : g ? [g] : selGuests;
+          const messages = sp.guest === "host" ? selMessages.filter((m) => !m.guest_id) : g ? selMessages.filter((m) => m.guest_id === g.id) : selMessages;
+          return messages.length
+            ? <Conversations guests={guests} messages={messages} readings={selReadings} open={!selected.closed_at} />
+            : <p style={{ padding: "16px 22px 22px", margin: 0, color: C.body }}>No emails here yet.</p>;
+        })()}
+      </section>
       {selected && preview && (
         <section aria-labelledby="fin-h" style={{ ...card, marginTop: 24 }}>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: 8 }}>

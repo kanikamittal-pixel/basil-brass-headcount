@@ -92,6 +92,7 @@ export function Shell({ tab, children }: { tab: (typeof TABS)[number]["id"] | "u
         <a href="/dashboard" style={{ fontSize: 20, fontWeight: 800, color: C.ink, textDecoration: "none", letterSpacing: "-0.01em" }}>Basil &amp; Brass</a>
         <nav aria-label="Dashboard" style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "0 auto" }}>
           {TABS.map((t) => <a key={t.id} href={t.href} aria-current={t.id === tab ? "page" : undefined} style={navLink(t.id === tab)}>{t.label}</a>)}
+          <a href="/dashboard#emails" style={navLink(false)}>Read emails</a>
           <a href="/privacy" style={navLink(false)}>Privacy</a>
         </nav>
         <a href="/" style={button(true)}>Upload guest list</a>
