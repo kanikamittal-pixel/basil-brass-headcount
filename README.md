@@ -62,7 +62,7 @@ Event hosts upload one Excel file; the app emails every guest, reads their free-
 
 | Job | Env var | Default | Why this model |
 |---|---|---|---|
-| Reply reader (every reply) | `LLM_MODEL` | `anthropic/claude-opus-5.5` | High volume and low cost. It only has to return a small JSON object. |
+| Reply reader (every reply) | `LLM_MODEL` | `anthropic/claude-opus-5.5` | Accuracy first (owner decision); about $0.007 a reply. Backup `LLM_FALLBACK_MODEL` on the second attempt. |
 | Misread finder (v2, rare) | `MISREAD_MODEL` | `anthropic/claude-sonnet-4.5` | Low volume, reasoning-heavy work. It only suggests changes, and the host approves them. |
 
 Changing `LLM_MODEL` requires re-running `npm run test:reader`.
