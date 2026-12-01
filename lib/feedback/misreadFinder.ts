@@ -43,13 +43,16 @@ export async function suggestFixes(
       }),
       signal: AbortSignal.timeout(30_000),
     });
-    if (!res.ok) return [];
+    // Failures are logged with the reason only (never reply text), so "0 suggestions" and "model refused" can be told apart.
+    if (!res.ok) { console.error(`[misreads] ${model} failed: openrouter ${res.status}: ${(await res.text().catch(() => "")).slice(0, 600)}`); return []; }
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
     const raw = data.choices?.[0]?.message?.content;
-    if (!raw) return [];
+    if (!raw) { console.error(`[misreads] ${model} returned no content`); return []; }
     const parsed = SuggestionSchema.safeParse(JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()));
-    return parsed.success ? parsed.data.suggestions : [];
-  } catch { return []; }
+    if (!parsed.success) { console.error(`[misreads] ${model} output did not match the schema`); return []; }
+    console.log(`[misreads] ${model} ok: ${parsed.data.suggestions.length} suggestion(s)`);
+    return parsed.data.suggestions;
+  } catch (e) { console.error(`[misreads] ${model} failed: ${(e as Error).message}`); return []; }
 }
 
 /** Runs suggestFixes and saves each as a "suggested" rule version holding the proposed full prompt additions/categories. */
