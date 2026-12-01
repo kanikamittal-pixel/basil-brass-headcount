@@ -2,3 +2,7 @@
 **Status:** accepted. **Context:** owner asked not to use one model for everything; cost matters (≈15 events × ~100 replies/month).
 **Decision:** reply reader = cheap fast model (`LLM_MODEL`, Gemini Flash); misread finder = stronger reasoning model (`MISREAD_MODEL`); both via OpenRouter, both env-configured. Build work split Opus (design, safety-critical logic) / Sonnet (modules) / Haiku (fixtures, docs).
 **Consequence:** reader accuracy is gated by the fixture test on whatever `LLM_MODEL` is set to; changing it requires re-running `npm run test:reader`.
+
+## Update, 1 Dec 2026: reader model replaced
+
+`google/gemini-2.5-flash` was retired on OpenRouter ("no provider serves this model anymore"); every live reply then came back as `reader_error` and was treated as unclear. The reader now uses `anthropic/claude-haiku-5.5` (cheap, supports strict JSON-schema output), set both as the code default and as `LLM_MODEL` on Vercel. The fixture accuracy in `docs/verification-report.md` was measured on the old model and should be re-run with `READER_LIVE=1` for the new one.

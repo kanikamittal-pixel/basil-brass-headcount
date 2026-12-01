@@ -26,7 +26,7 @@ export function postProcess(rawJson: unknown, cleanedText: string, categories?: 
 
 /** OpenRouter implementation. Model from LLM_MODEL (ADR-0001). */
 export const readReply: Reader = async ({ guestName, emailBody, isClarificationReply }, opts) => {
-  const model = process.env.LLM_MODEL || "google/gemini-2.5-flash";
+  const model = process.env.LLM_MODEL || "anthropic/claude-haiku-5.5";
   const text = cleanReply(emailBody);
   const PROMPT_VERSION = promptVersion(opts?.ruleVersionId);
   if (!text) return { reading: unclearReading("empty"), model, promptVersion: PROMPT_VERSION, raw: null };
