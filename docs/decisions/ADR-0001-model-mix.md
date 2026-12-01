@@ -10,3 +10,7 @@
 ## Update, 1 Dec 2026 (later): Opus reads replies, with a backup
 
 Owner decision: reading accuracy matters more than cost here (a misread confirmed "2 people" to a guest who said "1 person"). The reader now uses `anthropic/claude-opus-5.5` (about $0.007 per reply). The second attempt uses `LLM_FALLBACK_MODEL` (default `google/gemini-3.1-flash-lite`), so one model being retired or refused never leaves a reply unread. Note: the OpenRouter account's data-policy settings refused every Claude endpoint earlier today; they must allow Anthropic models or every reply falls through to the backup.
+
+## Update, 1 Dec 2026 (latest): Google models only
+
+The OpenRouter key belongs to another account whose guardrail blocks the Anthropic provider ("Model blocked by guardrail", "Provider not allowed by guardrail"), confirmed live for Haiku 5.5, Opus 5.5 and Sonnet 4.5. That guardrail is not ours to change. Reader and misread finder now use `google/gemini-4-neon`; the reader's backup stays `google/gemini-3.1-flash-lite`. If the key owner later allows Anthropic, set `LLM_MODEL=anthropic/claude-opus-5.5` on Vercel.

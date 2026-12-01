@@ -17,8 +17,8 @@ Event hosts upload one Excel file; the app emails every guest, reads their free-
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-side Supabase key for all state reads and writes. Keep it secret. |
 | `OPENROUTER_API_KEY` | Key for the OpenRouter API, which serves both LLM calls. |
 | `LLM_FALLBACK_MODEL` | Backup reader model, used on the second attempt. Default `google/gemini-3.1-flash-lite`. |
-| `LLM_MODEL` | Model for the reply reader. Default `anthropic/claude-opus-5.5` (Gemini 2.5 Flash was retired on OpenRouter on 1 Dec 2026). |
-| `MISREAD_MODEL` | Model for the v2 misread finder. Default `anthropic/claude-sonnet-4.5`. |
+| `LLM_MODEL` | Model for the reply reader. Default `google/gemini-4-neon` (Gemini 2.5 Flash was retired on OpenRouter on 1 Dec 2026). |
+| `MISREAD_MODEL` | Model for the v2 misread finder. Default `google/gemini-4-neon`. |
 | `EMAIL_PROVIDER` | `postmark` for real email, `fake` for local dev and tests. Unset defaults to `fake`. |
 | `POSTMARK_TOKEN` | Postmark server token for outbound sends. Used when `EMAIL_PROVIDER=postmark`. |
 | `INBOUND_DOMAIN` | Domain for Reply-To addresses, `rsvp+{token}@INBOUND_DOMAIN`. |
@@ -62,8 +62,8 @@ Event hosts upload one Excel file; the app emails every guest, reads their free-
 
 | Job | Env var | Default | Why this model |
 |---|---|---|---|
-| Reply reader (every reply) | `LLM_MODEL` | `anthropic/claude-opus-5.5` | Accuracy first (owner decision); about $0.007 a reply. Backup `LLM_FALLBACK_MODEL` on the second attempt. |
-| Misread finder (v2, rare) | `MISREAD_MODEL` | `anthropic/claude-sonnet-4.5` | Low volume, reasoning-heavy work. It only suggests changes, and the host approves them. |
+| Reply reader (every reply) | `LLM_MODEL` | `google/gemini-4-neon` | Strongest model the OpenRouter key allows (its guardrail permits Google models only). Backup `LLM_FALLBACK_MODEL` on the second attempt. |
+| Misread finder (v2, rare) | `MISREAD_MODEL` | `google/gemini-4-neon` | Low volume, reasoning-heavy work. It only suggests changes, and the host approves them. |
 
 Changing `LLM_MODEL` requires re-running `npm run test:reader`.
 
