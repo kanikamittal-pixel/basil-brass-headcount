@@ -26,7 +26,7 @@ export function postProcess(rawJson: unknown, cleanedText: string, categories?: 
 
 /** OpenRouter implementation. Model from LLM_MODEL (ADR-0001). */
 export const readReply: Reader = async ({ guestName, emailBody, isClarificationReply }, opts) => {
-  const model = process.env.LLM_MODEL || "anthropic/claude-haiku-5.5";
+  const model = process.env.LLM_MODEL || "google/gemini-3.1-flash-lite";
   const text = cleanReply(emailBody);
   const PROMPT_VERSION = promptVersion(opts?.ruleVersionId);
   if (!text) return { reading: unclearReading("empty"), model, promptVersion: PROMPT_VERSION, raw: null };
@@ -48,7 +48,7 @@ export const readReply: Reader = async ({ guestName, emailBody, isClarificationR
         }),
         signal: AbortSignal.timeout(30_000),
       });
-      if (!res.ok) throw new Error(`openrouter ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
+      if (!res.ok) throw new Error(`openrouter ${res.status}: ${(await res.text().catch(() => "")).slice(0, 1200)}`);
       const data = (await res.json()) as { choices?: { message?: { content?: string } }[]; error?: { message?: string } };
       raw = data.choices?.[0]?.message?.content ?? null;
       if (!raw) throw new Error(`openrouter returned no content${data.error?.message ? `: ${data.error.message}` : ""}`);
