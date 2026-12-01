@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDeps } from "@/lib/deps";
-import { requireAdmin } from "@/lib/feedback/adminGuard";
 import { isEventId } from "@/lib/ids";
 
 const Body = z.object({
@@ -10,8 +9,6 @@ const Body = z.object({
 });
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const denied = requireAdmin(req);
-  if (denied) return denied;
   const { id } = await params;
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success || (body.data.total === undefined && !body.data.perGuest?.length)) return NextResponse.json({ ok: false, message: "Provide a total or per-guest counts." }, { status: 400 });

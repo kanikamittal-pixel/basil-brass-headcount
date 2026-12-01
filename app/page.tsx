@@ -33,9 +33,6 @@ export default function Home() {
       <h2 id="up-h" style={{ ...h2, marginBottom: 4 }}>Upload guest list</h2>
       <p style={{ margin: "0 0 18px", fontSize: 14, color: C.muted }}>Excel file (.xlsx), up to 2 MB.</p>
       <form onSubmit={submit} style={{ display: "grid", gap: 16 }}>
-        <label style={{ display: "grid", gap: 6, fontSize: 14, fontWeight: 600 }}>Host passcode
-          <input name="passcode" type="password" required autoComplete="current-password" style={field} />
-        </label>
         <label style={{ display: "grid", gap: 6, fontSize: 14, fontWeight: 600 }}>Guest list file
           <input name="file" type="file" accept=".xlsx,.xls" required style={{ ...field, padding: 10 }} />
         </label>

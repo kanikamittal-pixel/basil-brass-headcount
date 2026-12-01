@@ -85,13 +85,13 @@ The exploratory suite also generates hundreds of random sheets on every run; tho
 
 | Route | Edge cases |
 |---|---|
-| `POST /api/upload` | right passcode ok; wrong, empty, different-length passcode → 401; passcode not configured → 401; no file → 400; not a form → 400; > 2 MB → 413; exactly 2 MB accepted then "not a workbook"; bad file emails the host only; no host email → errors shown on page; duplicate event code |
+| `POST /api/upload` | valid file ok with no passcode (owner decision: no passcode anywhere); works with `ADMIN_PASSCODE` unset; no file → 400; not a form → 400; > 2 MB → 413; exactly 2 MB accepted then "not a workbook"; bad file emails the host only; no host email → errors shown on page; duplicate event code |
 | `/api/tick` | right Bearer → counts; GET works; no header, wrong secret, `Basic`, lower-case `bearer`, empty bearer → 401 with nothing sent; `CRON_SECRET` unset → 401 |
 | `POST /api/inbound` | query secret; Basic auth; no/wrong secret → 401; unknown token stored unmatched; same webhook twice processed once |
 | `POST /api/inbound/resend` | valid signature applies the reply; signature from another secret, missing headers, secret unset → 401; other event types ignored |
-| `POST /api/events/[id]/actuals` | total, per-guest, total 0; empty, negative, fractional, > 20 per guest, empty list → 400; unknown event → 404; wrong passcode → 401 |
-| `POST /api/readings/[id]/mark-wrong` | flags reading; 404; 401 |
-| Rules suggest / approve / reject | approve feeds the next event; reject leaves none approved; second approve/reject → 409; 404; 401; suggest with no misreads calls no model |
+| `POST /api/events/[id]/actuals` | total, per-guest, total 0; empty, negative, fractional, > 20 per guest, empty list → 400; unknown event → 404 |
+| `POST /api/readings/[id]/mark-wrong` | flags reading; 404 |
+| Rules suggest / approve / reject | approve feeds the next event; reject leaves none approved; second approve/reject → 409; 404; suggest with no misreads calls no model |
 
 ## 4. End-to-end tests: one whole event, start to finish
 

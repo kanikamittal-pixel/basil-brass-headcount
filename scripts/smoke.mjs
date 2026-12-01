@@ -16,10 +16,9 @@ const checks = [
   ["privacy policy loads", "GET", "/privacy", (r) => r.status === 200],
   ["tick refuses a call with no secret", "POST", "/api/tick", (r) => r.status === 401],
   ["tick refuses a wrong secret", "POST", "/api/tick", (r) => r.status === 401, { authorization: "Bearer not-the-secret" }],
-  ["upload refuses an empty form", "POST", "/api/upload", (r) => r.status === 400 || r.status === 401, {}, new FormData()],
+  ["upload refuses an empty form", "POST", "/api/upload", (r) => r.status === 400, {}, new FormData()],
   ["Postmark inbound refuses a call with no secret", "POST", "/api/inbound", (r) => r.status === 401, { "content-type": "application/json" }, "{}"],
   ["Resend inbound refuses an unsigned call", "POST", "/api/inbound/resend", (r) => r.status === 401, { "content-type": "application/json" }, "{}"],
-  ["rule suggestions need the admin passcode", "POST", "/api/rules/suggest", (r) => r.status === 401],
   ["unknown page is a 404", "GET", "/definitely-not-a-page", (r) => r.status === 404],
 ];
 

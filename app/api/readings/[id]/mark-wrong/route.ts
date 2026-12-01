@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDeps } from "@/lib/deps";
-import { requireAdmin } from "@/lib/feedback/adminGuard";
 
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const denied = requireAdmin(req);
-  if (denied) return denied;
+export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { store } = await getDeps();
   if (!(await store.listReadings()).some((r) => r.id === id)) return NextResponse.json({ ok: false, message: "Reading not found." }, { status: 404 });

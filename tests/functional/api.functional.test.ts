@@ -20,32 +20,31 @@ import { POST as approve } from "@/app/api/rules/[id]/approve/route";
 import { POST as reject } from "@/app/api/rules/[id]/reject/route";
 import { POST as suggest } from "@/app/api/rules/suggest/route";
 
-const PASS = "test-passcode", CRON = "cron-secret", INBOUND = "inbound-secret";
+const CRON = "cron-secret", INBOUND = "inbound-secret";
 const RESEND_SECRET = "whsec_" + Buffer.from("0123456789abcdef0123456789abcdef").toString("base64");
 const URL0 = "http://localhost";
 
 beforeEach(() => {
   h.deps = makeDeps();
-  vi.stubEnv("ADMIN_PASSCODE", PASS);
   vi.stubEnv("CRON_SECRET", CRON);
   vi.stubEnv("INBOUND_WEBHOOK_SECRET", INBOUND);
   vi.stubEnv("RESEND_WEBHOOK_SECRET", RESEND_SECRET);
 });
 
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
-const admin = (path: string, body?: unknown, pass = PASS) =>
-  new Request(`${URL0}${path}`, { method: "POST", headers: { "x-admin-passcode": pass, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+// Host actions need no passcode (owner decision: the site is open to anyone with the link).
+const admin = (path: string, body?: unknown) =>
+  new Request(`${URL0}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
 
-function uploadReq(file: Blob | null, passcode: string | null = PASS) {
+function uploadReq(file: Blob | null) {
   const fd = new FormData();
-  if (passcode !== null) fd.set("passcode", passcode);
   if (file) fd.set("file", new File([file], "guests.xlsx"));
   return new Request(`${URL0}/api/upload`, { method: "POST", body: fd });
 }
 const xlsx = (o = {}) => new Blob([new Uint8Array(roster(o))]);
 
 describe("POST /api/upload", () => {
-  it("valid file + right passcode: creates the event, sends nothing yet", async () => {
+  it("valid file: creates the event, sends nothing yet (no passcode needed)", async () => {
     const res = await upload(uploadReq(xlsx({ guests: 3 })));
     const json = await res.json();
     expect(res.status).toBe(200);
@@ -53,18 +52,9 @@ describe("POST /api/upload", () => {
     expect(await h.deps.store.getEvent(json.eventId)).not.toBeNull();
     expect(h.deps.provider.sent).toHaveLength(0);
   });
-  it("wrong passcode: 401, nothing created", async () => {
-    const res = await upload(uploadReq(xlsx(), "nope"));
-    expect(res.status).toBe(401);
-    expect(await h.deps.store.listEvents()).toHaveLength(0);
-  });
-  it("edge: passcode of a different length is rejected, not crashed", async () => {
-    expect((await upload(uploadReq(xlsx(), PASS + "x"))).status).toBe(401);
-    expect((await upload(uploadReq(xlsx(), ""))).status).toBe(401);
-  });
-  it("edge: ADMIN_PASSCODE not configured locks uploads even with an empty passcode", async () => {
+  it("edge: works with no ADMIN_PASSCODE configured at all", async () => {
     vi.stubEnv("ADMIN_PASSCODE", "");
-    expect((await upload(uploadReq(xlsx(), ""))).status).toBe(401);
+    expect((await upload(uploadReq(xlsx()))).status).toBe(200);
   });
   it("edge: no file chosen -> 400", async () => {
     expect((await upload(uploadReq(null))).status).toBe(400);
@@ -211,14 +201,13 @@ describe("POST /api/events/[id]/actuals", () => {
       const { eventId } = await setupEvent(h.deps);
       expect((await actuals(admin("/", body), params(eventId))).status).toBe(400);
     });
-  it("edge: unknown event -> 404; wrong passcode -> 401", async () => {
+  it("edge: unknown event -> 404", async () => {
     expect((await actuals(admin("/", { total: 1 }), params("nope"))).status).toBe(404);
-    expect((await actuals(admin("/", { total: 1 }, "bad"), params("nope"))).status).toBe(401);
   });
 });
 
 describe("POST /api/readings/[id]/mark-wrong", () => {
-  it("flags the reading; unknown id 404; no passcode 401", async () => {
+  it("flags the reading; unknown id 404", async () => {
     const { guests } = await setupEvent(h.deps);
     const { processInbound } = await import("@/lib/guests/processReply");
     await processInbound(h.deps, { from: guests[0].email, to: [`rsvp+${guests[0].reply_token}@in.test`], subject: "Re", body: "yes", receivedAt: h.deps.clock.now() });
@@ -226,7 +215,6 @@ describe("POST /api/readings/[id]/mark-wrong", () => {
     expect((await markWrong(admin("/"), params(r.id))).status).toBe(200);
     expect((await h.deps.store.listReadings())[0].host_marked_wrong).toBe(true);
     expect((await markWrong(admin("/"), params("missing"))).status).toBe(404);
-    expect((await markWrong(admin("/", undefined, ""), params(r.id))).status).toBe(401);
   });
 });
 
@@ -244,16 +232,15 @@ describe("rules: suggest / approve / reject", () => {
     expect((await reject(admin("/"), params(rv.id))).status).toBe(200);
     expect(await h.deps.store.latestApprovedRuleVersion()).toBeNull();
   });
-  it("edge: approving or rejecting twice -> 409; unknown id -> 404; no passcode -> 401", async () => {
+  it("edge: approving or rejecting twice -> 409; unknown id -> 404", async () => {
     const rv = await suggestion();
     await approve(admin("/"), params(rv.id));
     expect((await approve(admin("/"), params(rv.id))).status).toBe(409);
     expect((await reject(admin("/"), params(rv.id))).status).toBe(409);
     expect((await approve(admin("/"), params("missing"))).status).toBe(404);
-    expect((await reject(admin("/", undefined, "x"), params(rv.id))).status).toBe(401);
   });
   it("edge: suggest with no misread replies saves nothing and calls no model", async () => {
-    const res = await suggest(admin("/"));
+    const res = await suggest();
     expect(await res.json()).toEqual({ ok: true, saved: 0 });
   });
 });

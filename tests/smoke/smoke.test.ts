@@ -26,12 +26,10 @@ describe("smoke", () => {
     for (const m of methods) expect(typeof mod[m]).toBe("function");
   });
 
-  it("protected endpoints refuse a request with no credentials", async () => {
-    vi.stubEnv("CRON_SECRET", "s"); vi.stubEnv("ADMIN_PASSCODE", "p");
+  it("the scheduler endpoint refuses a request with no credentials", async () => {
+    vi.stubEnv("CRON_SECRET", "s");
     const { POST: tickPost } = await import("@/app/api/tick/route");
-    const { POST: suggest } = await import("@/app/api/rules/suggest/route");
     expect((await tickPost(new Request("http://x/api/tick", { method: "POST" }))).status).toBe(401);
-    expect((await suggest(new Request("http://x/api/rules/suggest", { method: "POST" }))).status).toBe(401);
   });
 
   it("critical path: upload -> invite -> reply -> close -> the host gets the Final headcount email", async () => {

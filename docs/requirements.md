@@ -11,7 +11,7 @@ version: 1
 ## Functional
 | ID | Requirement |
 |---|---|
-| FR-1 | Host uploads one .xlsx (`Guests`, `Event` sheets) behind `ADMIN_PASSCODE`. |
+| FR-1 | Host uploads one .xlsx (`Guests`, `Event` sheets) (no passcode: owner decision, see threat model). |
 | FR-2 | Validate, collecting all errors (BUILD_PROMPT §4). Errors → host email; no valid host → shown on page. |
 | FR-3 | Valid file: create event, `t0=now`, `closes_at=t0+window`, queue one invite per guest. Reject if window > 120 min (the final headcount must reach the host within two hours); event name is required; minutes are whole numbers. |
 | FR-4 | Reminders at `t0+gap`, `t0+2·gap`, unreplied only, before close; max 2. |

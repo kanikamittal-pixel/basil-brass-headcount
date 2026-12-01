@@ -98,7 +98,7 @@ The loop changes only how replies are **read**. Counting, capacity and seat orde
 
 | # | Component | Lane | Stage | Does | Implemented in |
 |---|---|---|---|---|---|
-| 1 | Upload page | Host | Trigger | Passcode, file input, shows errors if there is no host email | `app/page.tsx`, `app/api/upload/route.ts` |
+| 1 | Upload page | Host | Trigger | File input (no passcode, owner decision), shows errors if there is no host email | `app/page.tsx`, `app/api/upload/route.ts` |
 | 2 | Roster parser | App | Input | Reads the `Guests` and `Event` sheets, normalises headers and VIP values | `lib/roster/parse.ts` |
 | 3 | File validator | App | Input | Collects every error; if any, emails the host and sends nothing to guests | `lib/roster/validate.ts` |
 | 4 | File-error email | Host | Input | Lists what is wrong | `lib/email/templates.ts#fileError` |

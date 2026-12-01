@@ -131,7 +131,6 @@ export default async function RulesAndLearning() {
             <h3 style={{ fontSize: 15, margin: "20px 0 0" }}>History</h3>
             {d.history.map((r) => <Rule key={r.id} r={r} />)}
           </>)}
-          <p style={{ margin: "16px 0 0", fontSize: 13, color: C.muted }}>Approving, rejecting and finding misreads need the host passcode.</p>
         </aside>
       </div>
     </Shell>
