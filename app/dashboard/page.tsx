@@ -4,6 +4,7 @@ import { isEventId } from "@/lib/ids";
 import { allocationMode } from "@/lib/allocate/allocate";
 import { finalPreview } from "@/lib/dashboard/finalPreview";
 import { MisreadButton } from "./MisreadButton";
+import { Conversations } from "@/app/events/[id]/Conversations";
 import { Bars, C, card, Eyebrow, h2, Hero, pct, pill, Shell, Stat, time } from "./ui";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +33,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const selected = sp.event && isEventId(sp.event) ? events.find((e) => e.id === sp.event) ?? null : null;
   const filter = asGuestFilter(sp.show);
   const selGuests = selected ? await store.listGuests(selected.id) : [];
-  const selRows = selected ? guestRows(selGuests, await store.listReadings({ eventId: selected.id }), filter) : [];
+  const selReadings = selected ? await store.listReadings({ eventId: selected.id }) : [];
+  const selMessages = selected ? await store.listMessages({ eventId: selected.id }) : [];
+  const selRows = selected ? guestRows(selGuests, selReadings, filter) : [];
   const preview = selected
     ? finalPreview(selected, selGuests, await store.listFinalResults(selected.id), await store.listMessages({ eventId: selected.id }), allocationMode())
     : null;
@@ -60,7 +63,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               { label: "Unclear", value: featured.unclear, color: C.yellow },
               { label: "No reply", value: featured.noReply, color: C.teal },
             ]}
-            caption={<>{featured.seats} of {featured.capacity} seats · {featured.open ? "open now" : `closed ${time(featured.closedAt!)}`} · <a href={`/dashboard?event=${featured.id}#guests`} style={{ color: C.brand }}>see guests</a></>}
+            caption={<>{featured.seats} of {featured.capacity} seats · {featured.open ? "open now" : `closed ${time(featured.closedAt!)}`} · <a href={`/dashboard?event=${featured.id}#guests`} style={{ color: C.brand }}>see guests</a> · <a href={`/dashboard?event=${featured.id}#emails`} style={{ color: C.brand }}>see emails</a></>}
           />
         ) : undefined}
       />
@@ -169,6 +172,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </div>
           )}
           <p style={{ margin: 0, padding: "12px 20px", fontSize: 13, color: C.muted, borderTop: `1px solid ${C.soft}` }}>Misreads you mark are used by <a href="/dashboard/rules">Rules &amp; learning → Find misreads</a> to suggest better reading rules.</p>
+        </section>
+      )}
+      {selected && (
+        <section id="emails" aria-labelledby="em-h" style={{ ...card, padding: 0, marginTop: 24 }}>
+          <div style={{ padding: "20px 22px 0" }}><Eyebrow>Emails</Eyebrow><h2 id="em-h" style={h2}>Emails sent and received · {selected.name} <span style={{ color: C.muted, fontWeight: 400, fontSize: 15 }}>{selected.event_code}</span></h2>
+            <p style={{ margin: "6px 0 0", fontSize: 14, color: C.body }}>Every email in full, per guest, in order: what we sent (teal) and what they replied (white), with what the AI read from each reply.</p></div>
+          <Conversations guests={selGuests} messages={selMessages} readings={selReadings} open={!selected.closed_at} />
         </section>
       )}
       {selected && preview && (
