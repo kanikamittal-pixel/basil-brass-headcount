@@ -1,5 +1,5 @@
 import { getDeps } from "@/lib/deps";
-import { asGuestFilter, attentionItems, eventRow, filterCounts, GUEST_FILTERS, guestRows, type Attention } from "@/lib/dashboard/summary";
+import { asGuestFilter, attentionItems, lateRepliers, eventRow, filterCounts, GUEST_FILTERS, guestRows, type Attention } from "@/lib/dashboard/summary";
 import { isEventId } from "@/lib/ids";
 import { allocationMode } from "@/lib/allocate/allocate";
 import { finalPreview } from "@/lib/dashboard/finalPreview";
@@ -41,7 +41,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const selGuests = selected ? await store.listGuests(selected.id) : [];
   const selReadings = selected ? await store.listReadings({ eventId: selected.id }) : [];
   const selMessages = selected ? await store.listMessages({ eventId: selected.id }) : [];
-  const selRows = selected ? guestRows(selGuests, selReadings, filter) : [];
+  const selRows = selected ? guestRows(selGuests, selReadings, filter, lateRepliers(selGuests, selMessages)) : [];
   const preview = selected
     ? finalPreview(selected, selGuests, await store.listFinalResults(selected.id), await store.listMessages({ eventId: selected.id }), allocationMode())
     : null;
@@ -162,7 +162,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                         <div style={{ fontWeight: 600 }}>{g.name} {g.vip && <span style={{ ...pill(C.ink, "#fff"), fontSize: 11, padding: "1px 7px" }}>VIP</span>}</div>
                         <div style={{ fontSize: 13, color: C.muted }}>{g.code}</div>
                       </td>
-                      <td style={{ padding: "14px 16px" }}><span style={g.state === "YES" ? pill(C.brandSoft, "#1F4238") : g.state === "OPT_OUT" ? pill("#FBE9D9", "#8A3B12") : g.state === "UNCLEAR" || g.state === "CLARIFY_SENT" ? pill("#FFF1CC", "#6B4A00") : pill(C.soft, C.body)}>{g.stateLabel}</span></td>
+                      <td style={{ padding: "14px 16px" }}><span style={g.state === "YES" ? pill(C.brandSoft, "#1F4238") : g.state === "OPT_OUT" ? pill("#FBE9D9", "#8A3B12") : g.state === "UNCLEAR" || g.state === "CLARIFY_SENT" ? pill("#FFF1CC", "#6B4A00") : (g.repliedLate ? pill("#FFF1CC", "#6B4A00") : pill(C.soft, C.body))}>{g.stateLabel}</span></td>
                       <td style={{ padding: "14px 16px", fontVariantNumeric: "tabular-nums" }}>{g.party}</td>
                       <td style={{ padding: "14px 16px" }}>{g.dietary}</td>
                       <td style={{ padding: "14px 16px", fontVariantNumeric: "tabular-nums" }}>{g.reminders}</td>
@@ -170,7 +170,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                         {g.readingId ? (<>
                           <div style={{ fontSize: 13, color: C.body, fontStyle: "italic", overflowWrap: "anywhere" }}>{g.evidence ? `“${g.evidence}”` : "Reply read"}</div>
                           <MisreadButton readingId={g.readingId} marked={g.markedWrong} />
-                        </>) : <span style={{ fontSize: 13, color: C.muted }}>No reply yet</span>}
+                        </>) : <span style={{ fontSize: 13, color: C.muted }}>{g.repliedLate ? "Reply arrived after the window closed, so it was not counted" : "No reply yet"}</span>}
                       </td>
                     </tr>
                   ))}

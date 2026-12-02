@@ -57,21 +57,33 @@ export const STATE_LABEL: Record<Guest["state"], string> = {
 };
 export interface GuestRow {
   id: string; code: string; name: string; vip: boolean; state: Guest["state"]; stateLabel: string; party: string; dietary: string;
-  reminders: number; readingId: string | null; evidence: string | null; markedWrong: boolean;
+  reminders: number; readingId: string | null; evidence: string | null; markedWrong: boolean; repliedLate: boolean;
 }
 
+export const LATE_LABEL = "Replied after the RSVP window";
+const NOT_REPLIED: Guest["state"][] = ["PENDING", "INVITED", "AWAITING"];
+
+/** Guests whose only replies arrived after the RSVP window closed (stored, never counted). */
+export function lateRepliers(guests: Guest[], messages: Pick<Message, "guest_id" | "direction" | "kind" | "late">[]): Set<string> {
+  const late = new Set(messages.filter((m) => m.direction === "in" && m.kind === "reply" && m.late && m.guest_id).map((m) => m.guest_id!));
+  return new Set(guests.filter((g) => late.has(g.id) && NOT_REPLIED.includes(g.state)).map((g) => g.id));
+}
+
+/** "No reply" unless the guest did reply, too late: then say so. */
+export const stateLabel = (g: Guest, late: Set<string>) => (late.has(g.id) ? LATE_LABEL : STATE_LABEL[g.state]);
+
 /** Guest rows for one event, filtered, each with its latest reply reading (what the reader understood). */
-export function guestRows(guests: Guest[], readings: StoredReading[], filter: GuestFilter): GuestRow[] {
+export function guestRows(guests: Guest[], readings: StoredReading[], filter: GuestFilter, late: Set<string> = new Set()): GuestRow[] {
   const latest = new Map<string, StoredReading>();
   for (const r of readings) { const cur = latest.get(r.guest_id); if (!cur || +r.created_at > +cur.created_at) latest.set(r.guest_id, r); }
   const states = GUEST_FILTERS.find((f) => f.id === filter)!.states;
   return guests.filter((g) => !states || states.includes(g.state)).map((g) => {
     const r = latest.get(g.id) ?? null;
     return {
-      id: g.id, code: g.guest_code, name: g.name, vip: g.vip, state: g.state, stateLabel: STATE_LABEL[g.state],
+      id: g.id, code: g.guest_code, name: g.name, vip: g.vip, state: g.state, stateLabel: stateLabel(g, late),
       party: g.state === "YES" ? String(1 + g.plus_ones) : "—",
       dietary: [...g.dietary, ...g.plus_one_dietary].join(", ") || "—",
-      reminders: g.reminders_sent, readingId: r?.id ?? null, evidence: r?.reading.evidence || null, markedWrong: !!r?.host_marked_wrong,
+      reminders: g.reminders_sent, readingId: r?.id ?? null, evidence: r?.reading.evidence || null, markedWrong: !!r?.host_marked_wrong, repliedLate: late.has(g.id),
     };
   });
 }

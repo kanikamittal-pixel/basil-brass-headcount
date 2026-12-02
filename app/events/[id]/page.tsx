@@ -1,7 +1,7 @@
 /** Event status page for the host (opened by the event's random link): guests, emails sent (with their text), replies received with what the AI read from each. Dashboard look. */
 import { getDeps } from "@/lib/deps";
 import { isEventId } from "@/lib/ids";
-import { eventRow, STATE_LABEL } from "@/lib/dashboard/summary";
+import { eventRow, lateRepliers, stateLabel } from "@/lib/dashboard/summary";
 import type { Guest, Message, StoredReading } from "@/lib/types";
 import { cleanReply } from "@/lib/reader/clean";
 import { Bars, C, card, Eyebrow, h2, Hero, pill, Shell, Stat, time, button } from "@/app/dashboard/ui";
@@ -56,6 +56,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const readingOf = new Map<string, StoredReading>();
   for (const rd of [...readings].sort((a, b) => +new Date(a.created_at) - +new Date(b.created_at))) readingOf.set(rd.message_id, rd);
   const byGuest = new Map(results.map((r) => [r.guest_id, r]));
+  const late = lateRepliers(guests, messages);
   const outbound = messages.filter((m) => m.direction === "out");
   const inbound = messages.filter((m) => m.direction === "in");
   const row = eventRow(event, guests, results);
@@ -98,10 +99,10 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
               <tr key={g.id} style={{ borderTop: `1px solid ${C.soft}`, verticalAlign: "top" }}>
                 <td style={td}><div style={{ fontWeight: 600 }}>{g.name} {g.vip && <span style={{ ...pill(C.ink, "#fff"), fontSize: 11, padding: "1px 7px" }}>VIP</span>}</div><div style={{ fontSize: 13, color: C.muted }}>{g.guest_code}</div></td>
                 <td style={{ ...td, overflowWrap: "anywhere", color: C.body }}>{g.email}</td>
-                <td style={td}><span style={statePill(g.state)}>{STATE_LABEL[g.state]}</span>{g.do_not_contact && <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>Do not contact</div>}</td>
+                <td style={td}><span style={late.has(g.id) ? pill("#FFF1CC", "#6B4A00") : statePill(g.state)}>{stateLabel(g, late)}</span>{g.do_not_contact && <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>Do not contact</div>}</td>
                 <td style={{ ...td, fontVariantNumeric: "tabular-nums" }}>{g.plus_ones}</td>
                 <td style={{ ...td, fontVariantNumeric: "tabular-nums" }}>{g.reminders_sent}</td>
-                <td style={td}>{r?.status ?? "—"}</td>
+                <td style={td}>{r?.status ?? "—"}{r?.status === "NO_REPLY" && late.has(g.id) && <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>replied late, not counted</div>}</td>
                 <td style={{ ...td, fontVariantNumeric: "tabular-nums" }}>{r?.party_size ?? "—"}</td>
               </tr>
             );
